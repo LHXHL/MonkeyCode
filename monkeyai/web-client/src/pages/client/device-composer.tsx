@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -312,12 +313,18 @@ export function DeviceComposer({
   const skillOpen = query !== null || manage
   const plainHome = home && !choice?.expertId && !hasDraftRules && !connectorChoices?.length &&
     !Object.keys(skillChoices ?? {}).length && knowledge.choices === undefined
-  const deferConfig = plainHome && !actionsOpen && !skillOpen
+  // 浏览已有聊天不等于打开资源菜单。草稿选择、命令和授权处理仍需当前设备的确定视图。
+  const deferConfig = (plainHome || !!session) && !actionsOpen && !skillOpen && !settings && !leadingCommand(draft) &&
+    !connectorRequest && !connectorRecovery && !expertSwitchPending
   useEffect(() => library?.watch(session, choice?.revision, deferConfig), [library, session, choice?.revision, deferConfig])
-  const counts = useDeviceSelector(state => plainHome && library ? state.config?.counts : undefined)
+  const watchExpertMenu = useCallback(() => library?.watch(session, choice?.revision), [library, session, choice?.revision])
+  const homeCounts = useDeviceSelector(state => plainHome && library ? state.config?.counts : undefined)
+  const sessionCounts = session ? library?.resourceCounts(session, choice?.revision) : undefined
+  const counts = session && deferConfig ? sessionCounts : homeCounts
+  const skillCount = session ? sessionCounts?.selectableSkills : homeCounts?.skills
   const cached = useDeviceSelector(state => plainHome && library && state.source === "cache" ? state.config : undefined)
   const summaries = useDeviceSelector(state => state.config?.display?.tool_use_summaries)
-  const needSkills = !deferConfig || counts?.skills === undefined
+  const needSkills = !deferConfig || skillCount === undefined
   const skills = useMemo(() => needSkills ? library?.view(session, choice?.expertId ?? "", skillChoices) : undefined,
     [needSkills, library, session, choice?.expertId, skillChoices, skillVersion])
   const menuSkills = preview?.skills ? { catalog: preview.skills, loading: true, error: "" } : skills
@@ -461,6 +468,7 @@ export function DeviceComposer({
   const skillReadOnlyHint = displayRunning ? "本轮回复结束或停止后，可修改设置。"
     : configuring || modelBusy ? "正在应用设置，完成后可修改。"
     : !skillsAllowed || compacting || queueState?.editingBusy ? "当前操作完成后，可修改设置。" : undefined
+  const canSelectResources = !skillReadOnlyHint && !running && !syncing
   const recallEnabled = !!(
     queueChannel?.canWrite &&
     inputHistory?.length &&
@@ -490,14 +498,22 @@ export function DeviceComposer({
   const stopLock = useRef(false)
   const catalog = useDeviceModelCatalog(controlsChannel)
   const [modelDraft, setModelDraft] = useState<NewModelDraft>({})
-  const [lastModel] = useState(() => session ? undefined : modelPreference.read())
+  const [preference, setPreference] = useState(() => session ? undefined : modelPreference.read())
+  useEffect(() => {
+    if (session) return
+    return modelPreference.onDeviceChange(() => {
+      setPreference(modelPreference.read())
+      setModelDraft(prior => ({ mediaModels: prior.mediaModels }))
+    })
+  }, [session, modelPreference])
   // 未手动改选时由设备继承服务端专家的默认模型，不把界面上的回退模型写成显式选择。
   const inheritModel = !session && experts.view.listed?.server && !modelDraft.model
   const selection = session
     ? undefined
     : newModelSelection(catalog.models, {
         ...modelDraft,
-        model: modelDraft.model ?? (experts.model || lastModel),
+        model: modelDraft.model ?? (experts.model || preference?.model),
+        depths: modelDraft.depths ?? preference?.depths,
       })
   function changeModelDraft(change: Selection) {
     const model = change.model ?? selection?.model
@@ -505,7 +521,7 @@ export function DeviceComposer({
       ...prior,
       ...(change.model || change.thinking ? { model } : {}),
       ...(model && change.thinking
-        ? { depths: { ...prior.depths, [model]: change.thinking } }
+        ? { depths: { ...(prior.depths ?? preference?.depths), [model]: change.thinking } }
         : {}),
       ...(change.mediaModels
         ? { mediaModels: { ...prior.mediaModels, ...change.mediaModels } }
@@ -1036,18 +1052,17 @@ export function DeviceComposer({
               onActionsOpen={setActionsOpen}
               designControls={designControls}
               connectorCount={menuConnectors && !menuConnectors.error ? counts?.connectors ?? menuConnectors.connections.filter(c=>c.selected).length : undefined}
-              connectorPanel={canBrowseSkills ? close => <ComposerConnectors
+              connectorPanel={canSelectResources ? close => <ComposerConnectors
                 cached={cached}
                 key={JSON.stringify([session,project,choice?.expertId])} view={menuConnectors} library={library} session={session} api={connectorApi} updating={updating}
-                hint={skillReadOnlyHint || (running || syncing ? "当前操作完成后，可修改设置。" : undefined)}
                 onChange={onConnector} onConfigure={item=>{close();access.configure(item)}}
                 onClear={!session && connectorChoices?.length ? onClearConnectors : undefined}
                 onAuthorize={()=>{close();onAuthorizeSkills()}} onManage={()=>{close();setSettings("connectors")}}/> : undefined}
               ruleCount={menuRules && !menuRules.error ? counts?.rules ?? menuRules.items.filter(item => item.selected).length : undefined}
-              rulePanel={canBrowseSkills ? close => <ComposerRules
+              rulePanel={canSelectResources ? close => <ComposerRules
                 key={JSON.stringify([session, project, choice?.expertId])}
                 library={library} session={session} updating={updating}
-                view={menuRules} hint={skillReadOnlyHint || (running || syncing ? "当前操作完成后，可修改设置。" : undefined)}
+                view={menuRules}
                 onRefresh={refreshRules} onChange={(ruleId, enabled) => onOption({ruleId, enabled})}
                 onClear={hasDraftRules ? onClearRules : undefined}
                 onManage={() => { close(); setManageSkills(false); setDismissed(true); setSettings("rules") }}
@@ -1055,7 +1070,7 @@ export function DeviceComposer({
               /> : undefined}
               expertPicker={{
                 id: choice ? experts.view.id : undefined, view: experts.view, client: experts.client, loading: experts.loading,
-                onOpen: () => library?.loadForMenu(),
+                watchOpen: watchExpertMenu,
                 updating, onRecover: expertSwitchPending && !sendBusy && !sending && controlsChannel?.canWrite ? onRecoverExpert : undefined,
                 disabled: optionsDisabled || modelBusy || configuring || displayRunning || running || inputBlocked || compacting || !!edit || pending !== undefined,
                 onRefresh: library ? experts.refresh : undefined,
@@ -1073,7 +1088,7 @@ export function DeviceComposer({
           onSelectSkills={() => { setDismissed(true); setManageSkills(true) }}
           onActive={ignoreActiveSkill} onAuthorize={onAuthorizeSkills} onDismiss={close}
           onChoose={chooseSkill} onCompact={() => positionEditor(insertSkill(draft, "compact"), 9)} />) : undefined}
-              skillCount={menuSkills?.catalog?.catalog.filter(s => !s.fixed && s.enabled).length ?? counts?.skills}
+              skillCount={menuSkills?.catalog?.catalog.filter(s => !s.fixed && s.enabled).length ?? skillCount}
               knowledgeMenu={close => ({
                 scopeKey: JSON.stringify([knowledge.user, session, project, choice?.expertId]),
                 knowledge, library, session, choice, preview: preview?.knowledge, updating,
@@ -1110,7 +1125,7 @@ export function DeviceComposer({
                   draft={selection}
                   inherited={inheritModel}
                   onDraft={changeModelDraft}
-                  onModelSelected={modelPreference.select}
+                  modelPreference={modelPreference}
                   blocked={
                     running
                       ? "running"

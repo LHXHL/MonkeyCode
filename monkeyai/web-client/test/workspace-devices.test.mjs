@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
 import test from "node:test"
 import { connectWorkspaceDevice, maintainDeviceConnection } from "../src/lib/device-connection.ts"
+import { chatFork, forkMenuState } from "../src/lib/device-chat-fork.ts"
 import { deviceSkillLibrary } from "../src/lib/device-skill-library.ts"
 import { deviceConfigStore, loadDeviceModels } from "../src/lib/device-config-store.ts"
 import { changeConnectorDefault, presentation, readConnectorDefaults } from "../src/lib/workspace-connectors.ts"
@@ -192,6 +193,7 @@ async function connectedDevice(t, responses, lifetime = 900, resources = false, 
       const { id, params } = JSON.parse(data)
       this.messages.push(JSON.parse(data))
       const meta = {
+        ...(folders?.sessionQueries && { sessionQueries: folders.sessionQueries }),
         ...(folders && { directories: folders.support }),
         ...(resources && { configReads: { version: 1, ...(typeof resources === "object" && { resources: resources.version }) } }),
         ...((schedules || reminders || typeof resources === "object") && { sessionReads: { version: 1, maxBytes: 1024, ...(typeof resources === "object" && { state: resources.state }) } }),
@@ -229,13 +231,179 @@ async function connectedDevice(t, responses, lifetime = 900, resources = false, 
   async function advance(ms) { t.mock.timers.tick(ms); await new Promise(resolve => setImmediate(resolve)) }
   await advance(0)
   assert.equal(states.at(-1).phase, "connected")
-  return { advance, sockets, states, requests, stop, machine, channel }
+  return { advance, sockets, states, requests, stop, machine, channel, get latestChannel() { return channel } }
 }
 
 const maintained = (t, responses) => connectedDevice(t, responses, 900, false, false, false, undefined, undefined, true)
 const cachedPage = type => window.dispatchEvent(Object.assign(new Event(type), { persisted: true }))
 
-test("ACP 自动重连：连续失败退避至 30 秒，成功后重置，不重放在途请求", async t => {
+test("ACP 心跳：前台连续空闲 60 秒才读能力摘要，收发活跃时不打扰，不发 HTTP", async t => {
+  const { advance, requests, sockets: [socket] } = await maintained(t, [200])
+  const info = t.mock.method(console, "info", () => {})
+  await advance(59000)
+  socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", method: "notice", params: {} }) })
+  await advance(59999)
+  assert.equal(socket.messages.length, 1)
+  await advance(1)
+  assert.deepEqual(socket.messages[1], { jsonrpc: "2.0", id: 2, method: "_monkeyai/capabilities/list", params: {} })
+  assert.deepEqual(info.mock.calls.map(c => c.arguments[0]), ["[ACP] 发送心跳", "[ACP] 心跳响应"])
+  await advance(60000)
+  assert.equal(socket.messages.length, 3)
+  assert.equal(requests.length, 1)
+})
+
+test("ACP 心跳：后台、离线和已停止的连接不发送，回前台不重复探测", async t => {
+  const { advance, sockets: [socket], stop } = await maintained(t, [200])
+  document.hidden = true
+  document.dispatchEvent(new Event("visibilitychange"))
+  await advance(180000)
+  assert.equal(socket.messages.length, 1)
+  navigator.onLine = false
+  window.dispatchEvent(new Event("offline"))
+  document.hidden = false
+  document.dispatchEvent(new Event("visibilitychange"))
+  await advance(60000)
+  assert.equal(socket.messages.length, 1)
+  navigator.onLine = true
+  window.dispatchEvent(new Event("online"))
+  window.dispatchEvent(new Event("focus"))
+  await advance(0)
+  assert.equal(socket.messages.length, 2)
+  stop()
+  window.dispatchEvent(new Event("online"))
+  await advance(120000)
+  assert.equal(socket.messages.length, 2)
+})
+
+test("ACP 心跳：连续两次无回包才交给原重连，同一时刻只保留一个探测，迟到回包不影响新连接", async t => {
+  const { advance, sockets, states, requests } = await maintained(t, [200])
+  const warn = t.mock.method(console, "warn", () => {})
+  const old = sockets[0]
+  old.send = data => old.messages.push(JSON.parse(data))
+  await advance(60000)
+  window.dispatchEvent(new Event("online"))
+  assert.equal(old.messages.length, 2)
+  await advance(15000)
+  assert.equal(states.at(-1).phase, "connected")
+  await advance(45000)
+  assert.equal(old.messages.length, 3)
+  await advance(15000)
+  assert.equal(states.at(-1).phase, "failed")
+  assert.equal(old.readyState, 3)
+  assert.deepEqual(warn.mock.calls.map(c => c.arguments[0]), ["[ACP] 心跳超时", "[ACP] 心跳超时"])
+  await advance(1000)
+  old.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id: 3, result: {} }) })
+  old.onclose({ code: 1006, wasClean: false })
+  await advance(60000)
+  assert.equal(sockets.length, 2)
+  assert.equal(requests.length, 2)
+  assert.deepEqual(sockets[1].messages.map(m => m.method), ["initialize", "_monkeyai/capabilities/list"])
+  assert.equal(states.at(-1).phase, "connected")
+})
+
+test("ACP 心跳：探测期间有业务回包或页面隐藏，不将健康连接判为断线", async t => {
+  const { advance, sockets, states } = await maintained(t, [200])
+  const warn = t.mock.method(console, "warn", () => {})
+  const socket = sockets[0]
+  socket.send = data => socket.messages.push(JSON.parse(data))
+  await advance(60000)
+  await advance(15000)
+  await advance(45000)
+  await advance(2000)
+  socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", method: "notice", params: {} }) })
+  await advance(13000)
+  assert.equal(states.at(-1).phase, "connected")
+  await advance(47000)
+  assert.equal(socket.messages.length, 4)
+  document.hidden = true
+  document.dispatchEvent(new Event("visibilitychange"))
+  await advance(120000)
+  assert.equal(warn.mock.calls.length, 1)
+  assert.equal(states.at(-1).phase, "connected")
+  assert.equal(sockets.length, 1)
+})
+
+test("ACP 心跳：有请求在途或积压字节时不探测，发送异常不会立即循环重试", async t => {
+  const { channel, advance, sockets: [socket], states } = await maintained(t, [200])
+  const sent = []
+  socket.send = raw => {
+    sent.push(JSON.parse(raw))
+    if (sent.length === 2) throw new Error("private")
+  }
+  const call = channel.request("session/list")
+  await advance(60000)
+  assert.equal(sent.length, 1)
+  socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id: sent[0].id, result: { sessions: [] } }) })
+  await call
+  socket.bufferedAmount = 128
+  await advance(60000)
+  assert.equal(sent.length, 1)
+  socket.bufferedAmount = 0
+  await advance(60000)
+  assert.equal(sent.length, 2)
+  assert.equal(states.at(-1).phase, "connected")
+  await advance(60000)
+  assert.equal(sent.length, 3)
+})
+
+test("ACP 心跳：内部暂态错误不是协议拒绝，下一轮仍能探测", async t => {
+  const { advance, sockets: [socket], states } = await maintained(t, [200])
+  const send = socket.send.bind(socket)
+  socket.send = raw => {
+    const req = JSON.parse(raw)
+    socket.messages.push(req)
+    socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id: req.id, error: { code: -32603 } }) })
+    socket.send = send
+  }
+  await advance(60000)
+  await advance(60000)
+  assert.equal(socket.messages.length, 3)
+  assert.equal(states.at(-1).phase, "connected")
+})
+
+test("ACP 心跳：探测中出现业务请求，不能沿用更早一轮的超时直接断线", async t => {
+  const { channel, advance, sockets: [socket], states } = await maintained(t, [200])
+  socket.send = data => socket.messages.push(JSON.parse(data))
+  await advance(60000)
+  await advance(15000)
+  await advance(45000)
+  const cancel = new AbortController()
+  const pending = assert.rejects(channel.request("session/list", {}, cancel.signal), { name: "AbortError" })
+  await advance(15000)
+  cancel.abort()
+  await pending
+  await advance(45000)
+  await advance(15000)
+  assert.equal(states.at(-1).phase, "connected")
+})
+
+test("ACP 心跳：设备明确不支持时停用探测，不输出对端文本，不断开聊天", async t => {
+  const { advance, sockets: [socket], states } = await maintained(t, [200])
+  const warn = t.mock.method(console, "warn", () => {})
+  socket.send = data => {
+    const req = JSON.parse(data)
+    socket.messages.push(req)
+    socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id: req.id, error: { code: -32601, message: "private" } }) })
+  }
+  await advance(60000)
+  await advance(60000)
+  await advance(60000)
+  assert.equal(socket.messages.length, 2)
+  assert.equal(warn.mock.calls.length, 1)
+  assert.doesNotMatch(JSON.stringify(warn.mock.calls[0].arguments), /private/)
+  assert.equal(states.at(-1).phase, "connected")
+})
+
+test("ACP 会话分页仅采用已协商的 v1 上限，单帧最多请求 30 项", async t => {
+  for (const [version, maxPageSize, expected] of [[1, 100, 30], [1, 8, 8], [2, 100, undefined], [1, -1, undefined]]) {
+    await t.test(String(version) + ":" + maxPageSize, async t => {
+      const { channel } = await connectedDevice(t, [200], 900, false, false, false, { sessionQueries: { version, maxPageSize } })
+      assert.equal(channel.sessionPageLimit, expected)
+    })
+  }
+})
+
+test("ACP 自动重连：连续失败退避至 30 秒，稳定后重置，不重放在途请求", async t => {
   const { advance, sockets, requests, channel, states } = await maintained(t, [200, 503, 503, 503, 503, 503, 503, 200])
   sockets[0].send = () => {}
   const pending = channel.request("session/prompt", {})
@@ -251,9 +419,25 @@ test("ACP 自动重连：连续失败退避至 30 秒，成功后重置，不重
   }
   assert.equal(states.at(-1).phase, "connected")
   assert.deepEqual(sockets[1].messages.map(m => m.method), ["initialize"])
+  await advance(30000)
   sockets[1].onerror()
   await advance(1000)
   assert.equal(sockets.length, 3)
+})
+
+test("ACP 自动重连：反复握手成功又断开仍递增退避，只按当前连接的稳定时长清零", async t => {
+  const fixture = await maintained(t, [200])
+  const { advance, sockets, requests } = fixture
+  assert.equal(fixture.latestChannel.configWarmupAt, undefined)
+  for (const [index, delay] of [1000, 2000, 4000, 8000, 16000, 30000, 30000, 1000].entries()) {
+    await advance(index === 7 ? 30000 : index === 6 ? 29999 : 6000)
+    sockets[index].onerror()
+    await advance(delay - 1)
+    assert.equal(requests.length, index + 1)
+    await advance(1)
+    assert.equal(sockets.length, index + 2)
+    assert.equal(fixture.latestChannel.configWarmupAt, Date.now() + 30000)
+  }
 })
 
 test("ACP 自动重连：隐藏和离线暂停，前台多个唤醒只连接一次，退出取消重试", async t => {
@@ -327,6 +511,7 @@ test("ACP 断连记录关闭信息及收发间隔，不输出消息正文", asyn
   socket.onclose({ code: 1001, reason: "private close detail", wasClean: true })
   assert.deepEqual(warn.mock.calls.map(call => call.arguments), [["[ACP] 设备通道关闭", {
     code: 1001, wasClean: true, socketError: false, connected: true,
+    pendingReads: { sessions: false, resources: false, config: false },
     closedAt: new Date(Date.now()).toISOString(), lastSentAgoMs: 241000, lastReceivedAgoMs: 240000,
   }]])
   assert.equal(states.at(-1).detail, "与设备的连接已断开。")
@@ -340,6 +525,73 @@ test("ACP error 后仍记录 close，不重复通知失败", async t => {
   assert.equal(warn.mock.calls.length, 1)
   assert.equal(warn.mock.calls[0].arguments[1].socketError, true)
   assert.equal(states.filter(s => s.phase === "failed").length, 1)
+})
+
+test("ACP 先 error 再 close 只保留在途读取类别，不输出参数、业务方法或对端文本", async t => {
+  const { sockets: [socket], channel } = await connectedDevice(t, [200], 900, true)
+  const warn = t.mock.method(console, "warn", () => {})
+  socket.send = () => {}
+  t.mock.method(globalThis, "fetch", (_, init) => new Promise((_, reject) => {
+    init.signal.addEventListener("abort", () => reject(init.signal.reason), { once: true })
+  }))
+  const pending = Promise.allSettled([
+    channel.request("session/list"), channel.request("_monkeyai/session/resources", { sessionId: "private-id" }),
+    channel.request("private-method", { value: "private" }), channel.skillConfig(),
+  ])
+  socket.onerror()
+  socket.onclose({ code: 1006, reason: "private reason", wasClean: false })
+  await pending
+  const log = warn.mock.calls[0].arguments[1]
+  assert.deepEqual(log.pendingReads, { sessions: true, resources: true, config: true })
+  assert.doesNotMatch(JSON.stringify(log), /private|fixture/)
+})
+
+test("ACP 大回包诊断按 UTF-8 字节计量，只记录固定类别、耗时、通道，不暴露原文和标识", async t => {
+  const { channel, sockets: [socket], advance } = await connectedDevice(t, [200])
+  const info = t.mock.method(console, "info", () => {})
+  socket.send = raw => socket.messages.push(JSON.parse(raw))
+  const result = channel.request("session/list", { cursor: "private-cursor" })
+  await advance(250)
+  const frame = JSON.stringify({ jsonrpc: "2.0", id: socket.messages.at(-1).id, result: { sessions: [{ title: "私密内容".repeat(6000) }] } })
+  socket.onmessage({ data: frame })
+  await result
+  socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", method: "private-name", params: { text: "private".repeat(12000) } }) })
+  socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "private" } }) })
+  assert.equal(info.mock.calls.length, 2)
+  const [label, log] = info.mock.calls[0].arguments
+  assert.equal(label, "[ACP] 大回包")
+  assert.equal(log.bytes, Buffer.byteLength(frame))
+  assert.equal(log.category, "sessions")
+  assert.equal(log.lane, "chat")
+  assert.equal(log.elapsedMs, 250)
+  assert.equal(info.mock.calls[1].arguments[1].category, "other")
+  assert.doesNotMatch(JSON.stringify(info.mock.calls.map(c => c.arguments)), /private|私密|fixture/)
+})
+
+test("ACP 详情流大回包独立计量，主通道断开时可观察尚未返回的只读请求", async t => {
+  const { channel, sockets, advance } = await configReader(t, "compact")
+  const info = t.mock.method(console, "info", () => {})
+  const warn = t.mock.method(console, "warn", () => {})
+  await channel.request("_monkeyai/session/resources", { sessionId: "private" })
+  const detail = sockets[1]
+  detail.send = raw => detail.messages.push(JSON.parse(raw))
+  const next = channel.request("_monkeyai/session/resources", { sessionId: "private" })
+  await advance(0); await advance(100)
+  detail.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id: detail.messages.at(-1).id, result: { data: "private".repeat(12000) } }) })
+  await next
+  const log = info.mock.calls.find(c => c.arguments[0] === "[ACP] 大回包")?.arguments[1]
+  assert.equal(log?.category, "resources")
+  assert.equal(log?.lane, "detail")
+  assert.equal(log?.elapsedMs, 100)
+  const socket = sockets[0]
+  socket.send = () => {}
+  const pending = assert.rejects(channel.request("_monkeyai/session/subscribe", { sessionId: "private", mode: "resourceView" }))
+  await advance(5200)
+  socket.onerror(); socket.onclose({ code: 1006, wasClean: false })
+  await pending
+  const closed = warn.mock.calls[0].arguments[1]
+  assert.deepEqual(closed.slowestRead, { category: "summary", elapsedMs: 5200 })
+  assert.doesNotMatch(JSON.stringify([closed, log]), /private|fixture/)
 })
 
 test("ACP 主动停止不报告断连", async t => {
@@ -683,6 +935,42 @@ test("未明确支持固定时区的设备仍使用原始队列请求", async t 
   assert.deepEqual(packets.map(p => p._meta), [{ operationId: id }, undefined])
 })
 
+test("聊天分支不依赖定时或资源权限，按需读末条历史并在同一 ACP 连接上创建", async t => {
+  const grant = { canControlSessions: true, canReadFiles: true }
+  const support = { version: 1, methods: ["session/new"] }
+  const { channel, machine, sockets: [socket] } = await connectedDevice(t, [200], 900, false, false, false, { grant }, support)
+  const calls = [], opened = []
+  fetch.mock.mockImplementation(async (url, init) => {
+    calls.push([url, JSON.parse(init.body)])
+    return Response.json({ target: { userId: "alice", machineId: machine, serverId: "host" }, result: {
+      session: { id: "other" }, newerCursor: null, messages: [{ id: "a", role: "assistant", endedAt: 123 }] } })
+  })
+  socket.send = raw => {
+    const { id, method, params } = JSON.parse(raw)
+    calls.push([method, params])
+    const result = method === "session/new" ? { sessionId: "branch", _meta: { createdAt: "2026-12-22" } } : { forkWorktree: true }
+    socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id, result }) })
+  }
+  const fork = chatFork(channel, "other")
+  const row = { id: "other", status: "idle", updatedAt: "now", cwd: "/repo", isDefaultWorkspace: false }
+  assert.equal(forkMenuState(channel, row).canWorktree, true)
+  assert.deepEqual(calls, [])
+  await fork.run(undefined, "worktree", false, id => !!opened.push(id), row)
+  assert.deepEqual(opened, ["branch"])
+  assert.deepEqual(calls, [
+    ["/api/v1/endpoints/" + machine + "/proxy/read/session", { method: "_monkeyai/session/messages",
+      params: { sessionId: "other", limit: 1, _meta: { reading: "page" } } }],
+    ["_monkeyai/session/workspace", { sessionId: "other", checkForkWorktree: true }],
+    ["session/new", { cwd: "", mcpServers: [], _meta: { operationId: calls[2][1]._meta.operationId,
+      chatFork: { source: "other", answer: "a", destination: "worktree" } } }],
+  ])
+})
+
+test("只读设备不提供创建聊天分支", async t => {
+  const { channel } = await connectedDevice(t, [200], 900, false, false, false, { grant: {} }, { version: 1, methods: ["session/new"] })
+  assert.equal(channel.chatFork, undefined)
+})
+
 test("结果快捷新建需要握手同时声明建聊和入队操作回执", async t => {
   const support = { version: 1, methods: ["session/new", "_monkeyai/session/queue"], queueActions: ["add"] }
   const { channel } = await connectedDevice(t, [200], 900, false, { runFollowUp: true }, false, undefined, support)
@@ -696,6 +984,7 @@ test("运行中普通回复只要求入队回执，不借用新建或运行追�
   const { channel } = await connectedDevice(t, [200], 900, false, true, false, undefined, support)
   assert.equal(channel.quickChatAdd, true)
   assert.equal(channel.quickChatCreation, false)
+  assert.equal(channel.chatFork, undefined)
   assert.equal(channel.schedules.options.runFollowUp, false)
 })
 
@@ -1461,6 +1750,188 @@ async function configReader(t, mode = true, schedules = false) {
   return { channel, reads, socket, sockets, send, notify, stop, advance, requests }
 }
 
+test("千条历史的专家会话连续短断线：恢复只取小尾页和摘要，不下载配置或工具详情", async t => {
+  const fixture = await connectedDevice(t, [200], 900, "compact", false, false, false, undefined, true)
+  const { advance, machine, sockets, requests } = fixture
+  const calls = []
+  const history = Array.from({ length: 1000 }, (_, i) => ({ id: String(i + 1), role: "assistant", deferredSteps: 160,
+    parts: [{ type: "text", text: "已有回复" }, { type: "error", rawError: "save or restore full tool result: private" }] }))
+  fetch.mock.mockImplementation(async (url, init) => {
+    const body = JSON.parse(init.body)
+    if (url.endsWith("/connections")) {
+      requests.push(body.connection_id)
+      return Response.json({ machine_id: machine, connection_id: machine, ticket: "fixture", scopes: body.scopes,
+        protocol: { acp: 1, runtime_api: 1 }, http_base: origin + "/api/v1/endpoints/" + machine + "/proxy/", expires_in: 900 })
+    }
+    calls.push([url, body])
+    return Response.json({ target: { userId: "alice", machineId: machine }, result: {
+      session: { id: "s", expertId: "writer", configurationRevision: 5 }, eventSeq: 1000,
+      olderCursor: String(history.length - body.params.limit), messages: history.slice(-body.params.limit),
+    } })
+  })
+  let known = new Set(["999"])
+  for (const delay of [1000, 2000, 4000]) {
+    const old = sockets.at(-1)
+    old.onerror()
+    await advance(delay - 1)
+    assert.equal(sockets.at(-1), old)
+    await advance(1)
+    const channel = fixture.latestChannel, socket = sockets.at(-1)
+    socket.send = raw => {
+      const req = JSON.parse(raw)
+      socket.messages.push(req)
+      socket.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id: req.id, result: { sessionId: "s", instance: 1,
+        configurationRevision: 5, summarySeq: 8, expert: { id: "writer", name: "写作专家" }, status: "pending" } }) })
+    }
+    const lib = deviceSkillLibrary(channel)
+    const close = lib.watch("s", 5, true)
+    const page = await readJoinedHistory(channel, "s", known, channel.connectionSignal)
+    known = page.tailIds
+    await advance(7000)
+    assert.equal(lib.expertIdentity("s", page.config.expertId, 5).name, "写作专家")
+    assert.equal(page.messages.at(-1).text, "已有回复")
+    assert.equal(page.older, "996")
+    assert.deepEqual(socket.messages.map(m => m.method), ["initialize", "_monkeyai/session/subscribe"])
+    assert.equal(socket.messages[1].params.mode, "resourceView")
+    close()
+  }
+  assert.equal(calls.length, 3)
+  assert.equal(sockets.length, 4)
+  assert.equal(requests.length, 4)
+  for (const [url, body] of calls) {
+    assert.ok(url.endsWith("/proxy/read/session"))
+    assert.equal(body.method, "_monkeyai/session/messages")
+    assert.deepEqual(body.params, { sessionId: "s", limit: 4, _meta: { reading: "page", resourceViews: 1 } })
+  }
+})
+
+test("专家聊天只订阅轻量摘要，重连、切菜单与跨会话推送不抢读完整资源", async t => {
+  const { channel, socket, sockets, reads, send, advance } = await configReader(t, "compact")
+  channel.configWarmupAt = Date.now() + 30000
+  const calls = []
+  const summary = (seq, name) => ({ sessionId: "s", instance: 3, configurationRevision: 8, summarySeq: seq,
+    expert: { id: "writer", name }, status: "ready", model: { id: "m", name: "m" },
+    selection: { skill: { count: 99, complete: false, items: [] } } })
+  socket.send = raw => calls.push(JSON.parse(raw))
+  const lib = deviceSkillLibrary(channel)
+  const close = lib.watch("s", 8, true)
+  await advance(0)
+  assert.deepEqual(calls.map(m => [m.method, m.params]), [["_monkeyai/session/subscribe", { sessionId: "s", mode: "resourceView" }]])
+  send({ method: "_monkeyai/session/resources/changed", params: summary(4, "新专家") })
+  send({ id: calls[0].id, result: summary(2, "旧专家") })
+  send({ method: "_monkeyai/session/resources/changed", params: { ...summary(6, "其他"), sessionId: "other" } })
+  await advance(31000)
+  assert.equal(lib.expertIdentity("s", "writer", 8).name, "新专家")
+  assert.equal(lib.resourceCounts("s", 8)?.skills, 99)
+  assert.equal(lib.view("s", "writer").catalog, undefined)
+  assert.equal(lib.knowledge("s", "writer").scope, undefined)
+  assert.equal(reads.length, 0)
+  assert.equal(sockets.length, 1)
+  const off = lib.watch("s", 8, true)
+  close(); await advance(0)
+  assert.equal(calls.length, 1)
+  off(); await advance(0)
+  assert.deepEqual(calls[1].params, { sessionId: "s", mode: "resourceView", release: true })
+  const back = lib.watch("s", 8, true); await advance(0)
+  assert.equal(calls.length, 2)
+  send({ id: calls[1].id, result: { sessionId: "s" } }); await advance(0)
+  assert.equal(calls.length, 3)
+  back()
+})
+
+test("专家菜单快速开合不重复订阅或重读详情，同版本推送不会把旧实例的选库带到新实例", async t => {
+  const { channel, socket, sockets, reads, send, advance } = await configReader(t, "compact")
+  const calls = []
+  socket.send = raw => calls.push(JSON.parse(raw))
+  const lib = deviceSkillLibrary(channel)
+  const close = lib.watch("s", 8, true)
+  await advance(0)
+  close()
+  t.after(lib.watch("s", 8))
+  await advance(0)
+  const summary = { sessionId: "s", instance: 3, configurationRevision: 8, summarySeq: 1, status: "ready" }
+  send({ id: calls[0].id, result: summary })
+  reads[0].finish({ viewRevision: 1, server: { skills: [] }, resourceSkills: [] })
+  await advance(0)
+  assert.equal(calls.length, 1)
+  const detail = sockets[1], state = { sessionId: "s", instance: 3, configurationRevision: 8,
+    preferencesRevision: 5, preferences: { enabled: {} } }
+  detail.send = raw => detail.messages.push(JSON.parse(raw))
+  lib.refreshKnowledge("s"); await advance(0)
+  detail.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id: detail.messages.at(-1).id, result: state }) })
+  await advance(0)
+  assert.equal(lib.knowledge("s", "").scope.instance, 3)
+  send({ method: "_monkeyai/session/resources/changed", params: { ...summary, instance: 4, summarySeq: 0 } })
+  assert.equal(lib.knowledge("s", "").scope, undefined)
+  await advance(0)
+  detail.onmessage({ data: JSON.stringify({ jsonrpc: "2.0", id: detail.messages.at(-1).id, result: state }) })
+  await advance(0)
+  assert.equal(lib.knowledge("s", "").scope, undefined)
+})
+
+test("轻量主通道仅对已协商的历史、状态使用精简读取；旧端保持原格式和资源写入", async t => {
+  for (const mode of ["compact", "legacy"]) await t.test(mode, async t => {
+    const { channel, machine, sockets } = await connectedDevice(t, [200], 900, mode)
+    const calls = []
+    fetch.mock.mockImplementation(async (_, init) => {
+      const { params } = JSON.parse(init.body)
+      calls.push(params._meta)
+      return Response.json({ target: { userId: "alice", machineId: machine },
+        result: { sessionId: "s", eventSeq: 1, state: {}, session: { id: "s" }, messages: [], expertSwitchPending: true } })
+    })
+    assert.equal((await readHistory(channel, "s")).config.pendingExpertSwitch, true)
+    await channel.stateDetails("s", new AbortController().signal)
+    assert.deepEqual(calls, mode === "compact" ? [{ reading: "tail", resourceViews: 1 }, { resourceViews: 1 }] : [{ reading: "tail" }, undefined])
+    if (mode === "legacy") {
+      await channel.request("_monkeyai/session/resources", { sessionId: "s" })
+      const change = { kind: "knowledge_selection", ids: [] }
+      await channel.request("session/new", { _meta: { resourceChanges: [change] } })
+      assert.deepEqual(sockets[0].messages.at(-1).params._meta.resourceChanges, [change])
+      assert.equal(sockets.length, 1)
+    }
+  })
+})
+
+test("轻量主通道只在请求编辑详情时使用隔离流，旧格式写回执未知时绝不重放", async t => {
+  const { channel, socket, sockets, requests, advance } = await configReader(t, "compact")
+  const open = channel.request("_monkeyai/session/resources", { sessionId: "s" })
+  await advance(0)
+  assert.equal(sockets.length, 2)
+  const detail = sockets[1]
+  assert.equal(detail.messages[0].params.clientCapabilities._meta.resourceViews, undefined)
+  assert.equal(detail.messages[1].method, "_monkeyai/session/resources")
+  await open
+  const writes = []
+  detail.send = raw => writes.push(JSON.parse(raw))
+  const change = { sessionId: "s", change: { kind: "knowledge_selection", ids: [] }, _meta: { expectedRevision: 8 } }
+  const saving = channel.request("_monkeyai/session/resources/set", change)
+  await advance(0)
+  assert.deepEqual(writes.map(m => m.params), [change])
+  detail.onclose()
+  await assert.rejects(saving, /断开/)
+  assert.equal(requests.length, 1)
+  assert.deepEqual(socket.messages.map(m => m.method), ["initialize"])
+  assert.equal(socket.readyState, 1)
+})
+
+test("轻量主通道：同步回执只作最低版本，建聊显式选库使用清空再追加，不改继承", async t => {
+  const { channel, socket, reads, send, advance } = await configReader(t, "compact")
+  const calls = []
+  socket.send = raw => { const m = JSON.parse(raw); calls.push(m); send({ id: m.id, result: { resourceViews: 1, viewRevision: 9 } }) }
+  const pending = channel.skillConfig(true)
+  await advance(0)
+  assert.equal(reads.length, 1)
+  reads[0].finish({ viewRevision: 8 })
+  await assert.rejects(pending, /更新/)
+  const ids = ["12345678-1234-1234-1234-123456789012"]
+  for (const value of [ids, [], undefined]) await channel.request("session/new", { _meta: {
+    profile: "writer", ...(value && { resourceChanges: [{ kind: "knowledge_selection", ids: value }] }),
+  } })
+  assert.deepEqual(calls.slice(1).map(c => c.params._meta.resourceChanges), [
+    [{ kind: "knowledge_patch", clear: true }, { kind: "knowledge_patch", add: ids }],
+    [{ kind: "knowledge_patch", clear: true }], undefined])
+})
+
 async function defaultsFixture(t, mode = "compact") {
   const fixture = await configReader(t, mode)
   const { channel, sockets, reads } = fixture
@@ -1482,11 +1953,11 @@ async function defaultsFixture(t, mode = "compact") {
   return { ...fixture, lib, initial, store, writer, writes, reply }
 }
 
-test("990 项技能：轻量流共用原授权，开关只写一次，回执更新 Redux、目录和角标，聊天协议不变", async t => {
+test("990 项技能：轻量流共用原授权，开关只写一次，回执更新 Redux、目录和角标，聊天与偏好回执隔离", async t => {
   const { lib, store, reads, sockets, requests, socket, writer, writes, send, notify, reply, advance, stop } = await defaultsFixture(t)
   assert.equal(requests.length, 1)
   assert.equal(sockets.length, 2)
-  assert.equal(socket.messages[0].params.clientCapabilities._meta.resourceViews, undefined)
+  assert.equal(socket.messages[0].params.clientCapabilities._meta.resourceViews, 1)
   assert.equal(writer.messages[0].params.clientCapabilities._meta.resourceViews, 1)
   const save = lib.changeSkillDefault("s989", true)
   assert.equal(lib.settingsSnapshot().skills.defaults.has("s989"), true)
@@ -1995,6 +2466,78 @@ test("断线重连只追到旧页交集，补页期间到达的 ACP 工具进度
   assert.equal(view.messages.at(-1).parts.at(-1).status, "in_progress")
   assert.equal(fresh.status, "running")
   assert.equal(view.older, "before")
+})
+
+test("专家长会话恢复：先取小尾页，碰到交集立即停；大断层保留连续游标，不自动扫完整历史", async t => {
+  const { channel, calls } = await sessionReader(t, ({ limit, cursor }) => {
+    const end = Number(cursor ?? 1000)
+    return { session: { id: "s", expertId: "writer", configurationRevision: 10 }, eventSeq: 1001,
+      olderCursor: end > limit ? String(end - limit) : null,
+      messages: Array.from({ length: limit }, (_, i) => ({ id: "m" + (end - limit + i + 1), role: "assistant",
+        parts: [{ type: "text", text: "正文" }], deferredSteps: 300 })) }
+  })
+  const signal = new AbortController().signal
+  const latest = await readJoinedHistory(channel, "s", new Set(["m999"]), signal)
+  assert.equal(latest.config.expertId, "writer")
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].params.limit, 4)
+  assert.equal(latest.messages.at(-1).deferredSteps, 300)
+  calls.length = 0
+  const page = await readJoinedHistory(channel, "s", new Set(["m1"]), signal)
+  assert.deepEqual(calls.map(c => c.params.limit), [4, 20, 20, 20])
+  assert.ok(calls.every(c => c.method === "_monkeyai/session/messages" && c.params._meta.reading === "page"))
+  assert.equal(page.messages[0].id, "m937")
+  assert.equal(page.older, "936")
+  const merged = mergeLatest({ messages: [{ id: "m1" }], older: null }, page)
+  assert.equal(merged.messages.length, 64)
+  assert.equal((await readHistory(channel, "s", merged.older, signal)).messages.at(-1).id, "m936")
+})
+
+test("长会话并发展开同一工具只传一次，独立取消，刷新不复用已结束的输出", async t => {
+  const gates = []
+  const { channel, calls } = await sessionReader(t, (_, signal) => {
+    const gate = Promise.withResolvers(); gates.push({ ...gate, signal }); return gate.promise
+  })
+  const first = new AbortController(), second = new AbortController()
+  const a = channel.toolDetail("s", "tool", first.signal)
+  const b = channel.toolDetail("s", "tool", second.signal)
+  const check = assert.rejects(a, { name: "AbortError" })
+  first.abort()
+  assert.equal(calls.length, 1)
+  assert.equal(gates[0].signal.aborted, false)
+  gates[0].resolve({ output: "当前" })
+  await check
+  assert.equal((await b).output, "当前")
+  const again = channel.toolDetail("s", "tool", second.signal)
+  const other = channel.toolDetail("other", "tool", second.signal)
+  assert.equal(calls.length, 3)
+  gates[1].resolve({ output: "更新" }); gates[2].resolve({ output: "另一会话" })
+  assert.deepEqual((await Promise.all([again, other])).map(x => x.output), ["更新", "另一会话"])
+})
+
+test("工具落盘内部错误不进入历史、执行步骤、会话横幅或实时补读；保留普通错误与原有正文", async t => {
+  const raw = "save or restore full tool result: tool result path is outside the session output directory"
+  const parts = [{ type: "text", text: "已有回复" }, { type: "error", reason: "  " + raw },
+    { type: "error", reason: "engine_internal", rawError: raw }, { type: "error", reason: "model_unavailable" }]
+  const { channel } = await sessionReader(t, () => ({ session: { id: "s", lastError: raw },
+    messages: [{ id: "q", role: "user", parts: [{ type: "text", text: raw }] }, { id: "a", role: "assistant", parts }] }))
+  const signal = new AbortController().signal, page = await readHistory(channel, "s", undefined, signal)
+  assert.equal(page.sessionError, "")
+  assert.equal(page.messages[0].text, raw)
+  assert.deepEqual(page.messages[1].parts.map(p => p.text), ["已有回复", "model_unavailable"])
+  assert.deepEqual((await readSteps(channel, "s", "a", signal)).map(p => p.text), ["已有回复", "model_unavailable"])
+  const send = reason => dispatchHistoryNotice("session/update", { sessionId: "s", _meta: { eventSeq: 21, messageId: "a", updateIndex: 0 },
+    update: { sessionUpdate: "agent_message_chunk", _meta: { reason }, content: { type: "text", text: "⚠️ " + reason } } },
+    "s", transcriptFeed(), assert.fail, assert.fail, false)
+  assert.equal(send(raw), false)
+  assert.equal(send("engine_cancelled"), true)
+  const appended = []
+  const mixed = { sessionId: "s", _meta: { eventSeq: 23, messageId: "a", updateIndex: 1 },
+    update: { sessionUpdate: "agent_message_chunk", _meta: { reason: "engine_internal", rawError: raw },
+      content: { type: "text", text: "保留这段正文\n\n⚠️ engine_internal" } } }
+  const feed = transcriptFeed()
+  for (let i = 0; i < 2; i++) assert.equal(dispatchHistoryNotice("session/update", mixed, "s", feed, c => appended.push(c.text), assert.fail, false), false)
+  assert.deepEqual(appended, ["保留这段正文"])
 })
 
 test("状态详情只补任务和计划；在途读取覆盖的新修订不重复请求", async t => {
