@@ -608,6 +608,9 @@ export const deDE = {
     "done": "Fertig"
   },
   conversationUi: {
+    "modelName": "Modellname",
+    "thinkingDepth": "Denktiefe",
+    "thinkingEnabled": "Aktiviert",
     "task": "Sitzung",
     "taskId": "Sitzungs-ID",
     "user": "Nutzer",

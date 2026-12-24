@@ -37,18 +37,27 @@ SELECT jsonb_build_object(
     'started_at', t.started_at, 'ended_at', t.ended_at,
     'duration_seconds', extract(epoch FROM (t.ended_at - t.started_at)),
     'input_text', t.input_text, 'input_text_truncated', t.input_text_truncated, 'input_kind', t.input_kind,
+    'model_name', nullif(btrim(m.display_name), ''), 'input_client_type', t.input_client_type,
+    'thinking_enabled', t.thinking_enabled, 'thinking_effort', t.thinking_effort,
     'input_tokens', t.input_tokens, 'output_tokens', t.output_tokens,
     'outcome', t.stop_reason, 'error_code', t.error_code,
     'is_completed', CASE WHEN t.stop_reason = 'unknown' THEN NULL ELSE t.stop_reason = 'complete' END)
 FROM session_turns t
 JOIN sessions s ON s.id = t.session_id
 JOIN users u ON u.id = s.owner_user_id
+LEFT JOIN models m ON m.id = t.model_id
 WHERE (sqlc.arg(visible_users)::uuid[] IS NULL OR s.owner_user_id = ANY(sqlc.arg(visible_users)::uuid[])) AND s.deleted_at IS NULL AND s.purged_at IS NULL
     AND s.reporting_enabled_at IS NOT NULL AND s.placeholder = false
     AND s.parent_session_id IS NULL
     AND (sqlc.narg(user_id)::uuid IS NULL OR s.owner_user_id = sqlc.narg(user_id)::uuid)
+    AND (sqlc.arg(model_ids)::uuid[] IS NULL OR (
+        (sqlc.narg(until_time)::timestamptz IS NULL OR s.started_at < sqlc.narg(until_time))
+        AND (CASE WHEN t.model_id IS NULL THEN sqlc.arg(match_unknown)::boolean
+                  ELSE t.model_id = ANY(sqlc.arg(model_ids)::uuid[]) END) <> sqlc.arg(exclude_models)::boolean
+    ))
     AND (sqlc.arg(task_id)::text = '' OR s.id = nullif(sqlc.arg(task_id)::text, '')::uuid)
     AND (sqlc.arg(title_query)::text = '' OR strpos(lower(s.title), lower(sqlc.arg(title_query)::text)) > 0)
+    AND (sqlc.arg(model_query)::text = '' OR strpos(lower(m.display_name), lower(sqlc.arg(model_query)::text)) > 0)
     AND (sqlc.arg(user_query)::text = ''
         OR strpos(lower(u.name), lower(sqlc.arg(user_query)::text)) > 0
         OR strpos(lower(u.email), lower(sqlc.arg(user_query)::text)) > 0)
@@ -66,14 +75,22 @@ SELECT jsonb_build_object(
     'started_at', t.started_at, 'ended_at', t.ended_at,
     'duration_seconds', extract(epoch FROM (t.ended_at - t.started_at)),
     'input_text', t.input_text, 'input_text_truncated', t.input_text_truncated, 'input_kind', t.input_kind,
+    'model_name', nullif(btrim(m.display_name), ''), 'input_client_type', t.input_client_type,
+    'thinking_enabled', t.thinking_enabled, 'thinking_effort', t.thinking_effort,
     'input_tokens', t.input_tokens, 'output_tokens', t.output_tokens,
     'outcome', t.stop_reason, 'error_code', t.error_code,
     'is_completed', CASE WHEN t.stop_reason = 'unknown' THEN NULL ELSE t.stop_reason = 'complete' END)
 FROM session_turns t
 JOIN sessions s ON s.id = t.session_id
 JOIN users u ON u.id = s.owner_user_id
+LEFT JOIN models m ON m.id = t.model_id
 WHERE (sqlc.arg(visible_users)::uuid[] IS NULL OR s.owner_user_id = ANY(sqlc.arg(visible_users)::uuid[])) AND t.session_id = nullif(sqlc.arg(task_id)::text, '')::uuid
     AND (sqlc.narg(user_id)::uuid IS NULL OR s.owner_user_id = sqlc.narg(user_id)::uuid)
+    AND (sqlc.arg(model_ids)::uuid[] IS NULL OR (
+        (sqlc.narg(until_time)::timestamptz IS NULL OR s.started_at < sqlc.narg(until_time))
+        AND (CASE WHEN t.model_id IS NULL THEN sqlc.arg(match_unknown)::boolean
+                  ELSE t.model_id = ANY(sqlc.arg(model_ids)::uuid[]) END) <> sqlc.arg(exclude_models)::boolean
+    ))
     AND (sqlc.narg(first_turn_time)::timestamptz IS NULL OR t.started_at >= sqlc.narg(first_turn_time))
     AND (sqlc.narg(last_turn_time)::timestamptz IS NULL OR t.started_at <= sqlc.narg(last_turn_time))
     AND s.deleted_at IS NULL AND s.purged_at IS NULL
@@ -81,6 +98,7 @@ WHERE (sqlc.arg(visible_users)::uuid[] IS NULL OR s.owner_user_id = ANY(sqlc.arg
     AND s.parent_session_id IS NULL
     AND (sqlc.arg(task_id)::text = '' OR s.id = nullif(sqlc.arg(task_id)::text, '')::uuid)
     AND (sqlc.arg(title_query)::text = '' OR strpos(lower(s.title), lower(sqlc.arg(title_query)::text)) > 0)
+    AND (sqlc.arg(model_query)::text = '' OR strpos(lower(m.display_name), lower(sqlc.arg(model_query)::text)) > 0)
     AND (sqlc.arg(user_query)::text = ''
         OR strpos(lower(u.name), lower(sqlc.arg(user_query)::text)) > 0
         OR strpos(lower(u.email), lower(sqlc.arg(user_query)::text)) > 0)

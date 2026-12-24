@@ -333,6 +333,9 @@ export const zhCN = {
     "done": "完成"
   },
   conversationUi: {
+    "modelName": "模型名称",
+    "thinkingDepth": "思考深度",
+    "thinkingEnabled": "已开启",
     "task": "会话名称",
     "taskId": "会话 ID",
     "user": "用户",

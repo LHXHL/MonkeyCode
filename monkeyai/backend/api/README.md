@@ -75,6 +75,8 @@ HTTP 入口按 W3C Trace Context 接续或创建 OTel server span。默认使用
 
 `GET /api/admin/v1/statistics/history`（任务历史）和 `/api/admin/v1/statistics/conversations`（对话历史）返回 `{items, page, page_size, has_next}`，不再返回 `total`。每页最多读取 `page_size + 1` 条判断下一页，去掉总数及逐任务轮次 COUNT；超出末页时返回请求页码和空数组。任务行的 `turn_count` 读取已维护的缓存，存量后台校准期间为 `null`。原有筛选、时间范围和稳定排序继续生效。前后端需同步发布，深 OFFSET 与模糊搜索仍有独立成本。
 
+消息历史的 `model_name` 参数按模型展示名称做不区分大小写的包含匹配；`model_id` 按模型 UUID 精确筛选，未上报模型用 `model_id=unknown`。
+
 轮次月分区、计数校准及运行操作见 [运行方案](../../design/session-turn-monthly-partitions.md)。
 
 ## Agent 资源读取

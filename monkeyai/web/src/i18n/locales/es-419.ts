@@ -608,6 +608,9 @@ export const es419 = {
     "done": "Listo"
   },
   conversationUi: {
+    "modelName": "Nombre del modelo",
+    "thinkingDepth": "Nivel de razonamiento",
+    "thinkingEnabled": "Activado",
     "task": "Sesión",
     "taskId": "ID de sesión",
     "user": "Usuario",

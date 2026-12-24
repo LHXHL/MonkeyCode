@@ -2258,6 +2258,20 @@ paths:
           in: query
           description: 按任务所属用户 UUID 精确匹配，同时适用于全局和指定任务的轮次列表，与其他筛选条件取交集。
           schema: {type: string, format: uuid}
+        - name: model_name
+          in: query
+          description: 按模型展示名称做不区分大小写的包含匹配。忽略首尾空白，百分号和下划线按普通字符处理，不搜索模型 ID。
+          schema: {type: string, maxLength: 200}
+        - name: model_id
+          in: query
+          description: 本轮模型的内部 UUID，或 unknown（未上报模型）。与 exclude_model_ids 互斥。按模型筛选时会话开始时间也须早于 until，与模型使用分布一致。
+          schema: {type: string}
+        - name: exclude_model_ids
+          in: query
+          description: 模型使用分布的“其他”分组，排除逗号分隔的模型 UUID 或 unknown。与 model_id 互斥。
+          style: form
+          explode: false
+          schema: {type: array, minItems: 1, maxItems: 5, items: {type: string}}
         - name: content
           in: query
           description: 按已上报的对话正文包含匹配，忽略大小写；百分号和下划线作为普通字符。
@@ -10062,7 +10076,7 @@ components:
         page_size: {type: integer, minimum: 1, maximum: 500, description: 每页条数。}
     StatisticsConversation:
       type: object
-      required: [session_id, turn_index, task_title, user_id, user_name, user_email, user_avatar_url, started_at, ended_at, duration_seconds, input_text, input_text_truncated, input_kind, input_tokens, output_tokens, outcome, error_code, is_completed]
+      required: [session_id, turn_index, task_title, user_id, user_name, user_email, user_avatar_url, started_at, ended_at, duration_seconds, input_text, input_text_truncated, input_kind, model_name, input_client_type, thinking_enabled, thinking_effort, input_tokens, output_tokens, outcome, error_code, is_completed]
       properties:
         session_id: {type: string, format: uuid, description: 所属根会话 ID，即任务历史的任务 ID；与 turn_index 联合标识一个轮次。}
         turn_index: {type: integer, minimum: 1, description: 客户端上报的轮次编号。}
@@ -10077,6 +10091,10 @@ components:
         input_text: {type: [string, 'null'], description: 已上报的用户正文；未采集或无文本输入时为 null，不生成示例正文。}
         input_text_truncated: {type: boolean, description: 正文是否已经被客户端截断。}
         input_kind: {type: string, description: 客户端上报的输入类型。}
+        model_name: {type: [string, 'null'], description: 本轮模型的当前展示名称；缺失时为 null，不回退到模型 ID。}
+        input_client_type: {type: [string, 'null'], description: 发送本轮输入的客户端类型；未上报时为 null。}
+        thinking_enabled: {type: [boolean, 'null'], description: 本轮是否开启思考；未上报时为 null。}
+        thinking_effort: {type: [string, 'null'], description: 客户端上报的本轮思考深度；未上报时为 null。}
         input_tokens: {type: [integer, 'null'], minimum: 0, description: 本轮客户端上报的输入 Token 数；未采集时为 null，不合并模型网关或子代理用量。}
         output_tokens: {type: [integer, 'null'], minimum: 0, description: 本轮客户端上报的输出 Token 数；未采集时为 null，K/M/B 由前端格式化。}
         outcome:

@@ -30,6 +30,7 @@ func parseConversationFilter(r *http.Request) (conversationFilter, error) {
 		target *string
 	}{
 		{"task", &f.params.TitleQuery},
+		{"model_name", &f.params.ModelQuery},
 		{"user", &f.params.UserQuery},
 		{"content", &f.params.ContentQuery},
 	} {
@@ -44,6 +45,33 @@ func parseConversationFilter(r *http.Request) (conversationFilter, error) {
 			return f, resource.Invalid("用户 ID 无效").WithCause(err)
 		}
 		f.params.UserID = &value
+	}
+	model, excluded := strings.TrimSpace(q.Get("model_id")), strings.TrimSpace(q.Get("exclude_model_ids"))
+	if model != "" || excluded != "" {
+		keys := []string{model}
+		if excluded != "" {
+			if model != "" {
+				return f, resource.Invalid("model_id 与 exclude_model_ids 不能同时使用")
+			}
+			keys = strings.Split(excluded, ",")
+			if len(keys) > 5 {
+				return f, resource.Invalid("最多排除 5 个模型")
+			}
+			f.params.ExcludeModels = true
+		}
+		// nil 不限制模型；仅选择未知模型时需要传入非 nil 的空数组。
+		f.params.ModelIds = make([]string, 0, len(keys))
+		for _, key := range keys {
+			if key == "unknown" {
+				f.params.MatchUnknown = true
+				continue
+			}
+			var id pgtype.UUID
+			if err := id.Scan(key); err != nil || !id.Valid {
+				return f, resource.Invalid("模型 ID 无效").WithCause(err)
+			}
+			f.params.ModelIds = append(f.params.ModelIds, id.String())
+		}
 	}
 	f.params.TaskID = strings.TrimSpace(q.Get("task_id"))
 	if f.params.TaskID != "" {
@@ -158,6 +186,7 @@ func taskConversationParams(ctx context.Context, q *sqlc.Queries, params sqlc.Li
 		return nil, nil
 	}
 	return &sqlc.ListTaskConversationsParams{
+		ModelQuery: params.ModelQuery, ModelIds: params.ModelIds, MatchUnknown: params.MatchUnknown, ExcludeModels: params.ExcludeModels,
 		VisibleUsers: params.VisibleUsers, TaskID: params.TaskID, TitleQuery: params.TitleQuery, UserQuery: params.UserQuery, UserID: params.UserID, ContentQuery: params.ContentQuery,
 		FromTime: params.FromTime, UntilTime: params.UntilTime, FirstTurnTime: bounds.First, LastTurnTime: bounds.Last,
 		Limit: params.Limit, Offset: params.Offset,

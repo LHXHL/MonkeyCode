@@ -608,6 +608,9 @@ export const ruRU = {
     "done": "Готово"
   },
   conversationUi: {
+    "modelName": "Название модели",
+    "thinkingDepth": "Уровень рассуждения",
+    "thinkingEnabled": "Включено",
     "task": "Сеанс",
     "taskId": "ID сеанса",
     "user": "Пользователь",

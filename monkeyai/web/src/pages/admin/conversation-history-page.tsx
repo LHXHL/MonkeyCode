@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import {
+  Cancel01Icon,
   FilterHorizontalIcon,
   Loading03Icon,
   Search02Icon,
@@ -39,6 +40,7 @@ import {
 import { useStatistics } from "@/hooks/use-statistics"
 import { useTableQuery } from "@/hooks/use-table-query"
 import { queryDate, queryDateValue } from "@/lib/table-query"
+import { reasoningLevels } from "@/lib/reasoning-depth"
 import {
   conversationQuery,
   conversationResult,
@@ -50,8 +52,11 @@ import { cn } from "@/lib/utils"
 const columns = [
   "time",
   "user",
+  "clientType",
   "task",
   "turn",
+  "modelName",
+  "thinkingDepth",
   "inputTokens",
   "outputTokens",
   "result",
@@ -64,6 +69,7 @@ type ConversationColumn = (typeof columns)[number]
 const defaultColumns: ConversationColumn[] = [
   "time",
   "user",
+  "modelName",
   "result",
   "content",
   "duration",
@@ -75,13 +81,16 @@ const numericColumns = new Set<ConversationColumn>([
 ])
 const mutedColumns = new Set<ConversationColumn>(["time", "turn", "duration"])
 
-type SearchField = "taskName" | "taskId" | "user" | "content" | "dateRange"
+type SearchField = "taskName" | "taskId" | "user" | "model" | "content" | "dateRange"
 
 type Filters = {
   taskName: string
   taskId: string
   user: string
   userId: string
+  modelId?: string
+  modelName?: string
+  excludeModelIds?: string
   content: string
   from?: Date
   until?: Date
@@ -100,6 +109,9 @@ const CONVERSATION_QUERY_KEYS = [
   "task_id",
   "user",
   "user_id",
+  "model_id",
+  "model_name",
+  "exclude_model_ids",
   "content",
   "from",
   "until",
@@ -111,6 +123,9 @@ function conversationFilterInput(filters: Record<string, string>): Filters {
     taskId: filters.task_id ?? "",
     user: filters.user_id ? "" : (filters.user ?? ""),
     userId: filters.user_id ?? "",
+    modelId: filters.model_id,
+    modelName: filters.model_name,
+    excludeModelIds: filters.exclude_model_ids,
     content: filters.content ?? "",
     from: queryDate(filters.from),
     until: queryDate(filters.until, true),
@@ -123,6 +138,9 @@ function activeConversationFields(
     ...(filters.task ? ["taskName" as const] : []),
     ...(filters.task_id ? ["taskId" as const] : []),
     ...(filters.user || filters.user_id ? ["user" as const] : []),
+    ...(filters.model_name || filters.model_id || filters.exclude_model_ids
+      ? ["model" as const]
+      : []),
     ...(filters.content ? ["content" as const] : []),
     ...(filters.from || filters.until ? ["dateRange" as const] : []),
   ]
@@ -141,6 +159,9 @@ export function ConversationHistoryPage() {
     task: t("conversationUi.task"),
     taskId: t("conversationUi.taskId"),
     user: t("conversationUi.user"),
+    clientType: t("pages.sessionReporting.fields.client_type"),
+    modelName: t("pages.sessionReporting.taskAnalysis.model"),
+    thinkingDepth: t("conversationUi.thinkingDepth"),
     keyword: t("conversationUi.keyword"),
     keywordPlaceholder: t("conversationUi.keywordPlaceholder"),
     from: t("conversationUi.from"),
@@ -200,6 +221,9 @@ export function ConversationHistoryPage() {
 
   const query = conversationQuery(
     {
+      modelId: filters.model_id,
+      modelName: filters.model_name,
+      excludeModelIds: filters.exclude_model_ids,
       taskName: filters.task ?? "",
       taskId: filters.task_id ?? "",
       user: filters.user_id ? "" : (filters.user ?? ""),
@@ -229,6 +253,20 @@ export function ConversationHistoryPage() {
       setPage(1, { replace: true })
   }, [request.loading, request.error, request.data, page, setPage])
   const visible = request.data?.items ?? []
+  const modelLabel = t("conversationUi.modelName")
+  const modelText = draft.excludeModelIds
+    ? t("pages.sessionReporting.taskAnalysis.otherModels")
+    : draft.modelId === "unknown"
+      ? t("pages.sessionReporting.taskAnalysis.unknownModel")
+      : (draft.modelName ?? (draft.modelId ? visible[0]?.model_name ?? "—" : ""))
+  const editModel = (modelName: string) => {
+    setDraft((current) => ({ ...current, modelName, modelId: "", excludeModelIds: "" }))
+  }
+  const clearModel = () => {
+    editModel("")
+    if (filters.model_name || filters.model_id || filters.exclude_model_ids)
+      tableQuery.commit({ ...filters, model_id: "", model_name: "", exclude_model_ids: "" })
+  }
 
   const formatter = useMemo(
     () => new Intl.DateTimeFormat(locale, TABLE_DATE_TIME_OPTIONS),
@@ -246,6 +284,9 @@ export function ConversationHistoryPage() {
       task_id: next.taskId.trim(),
       user: "",
       user_id: next.userId,
+      model_id: next.modelId ?? "",
+      model_name: next.modelName?.trim() ?? "",
+      exclude_model_ids: next.excludeModelIds ?? "",
       content: next.content.trim(),
       ...bounds,
     })
@@ -270,14 +311,42 @@ export function ConversationHistoryPage() {
     { key: "taskName", label: copy.task },
     { key: "taskId", label: copy.taskId },
     { key: "user", label: copy.user },
+    { key: "model", label: modelLabel },
     { key: "content", label: copy.keyword },
     { key: "dateRange", label: copy.dateRange },
   ]
+
+  function detailText(
+    entry: Conversation,
+    column: "clientType" | "modelName" | "thinkingDepth"
+  ) {
+    if (column === "modelName") return entry.model_name?.trim() || "—"
+    if (column === "clientType") {
+      const type = entry.input_client_type?.trim()
+      return type
+        ? t(`pages.sessionReporting.clients.distribution.types.${type}`, {
+            defaultValue: type,
+          })
+        : "—"
+    }
+    if (entry.thinking_enabled === false)
+      return t("pages.models.reasoningDepth.none")
+    const effort = entry.thinking_effort?.trim()
+    if (!effort)
+      return entry.thinking_enabled ? t("conversationUi.thinkingEnabled") : "—"
+    return reasoningLevels.some((level) => level === effort)
+      ? t(`pages.models.reasoningDepth.${effort}`)
+      : effort
+  }
 
   function exportCell(entry: Conversation, column: ConversationColumn) {
     switch (column) {
       case "time": return formatter.format(new Date(entry.started_at))
       case "user": return entry.user_name
+      case "clientType":
+      case "modelName":
+      case "thinkingDepth":
+        return detailText(entry, column)
       case "task": return entry.task_title
       case "turn": return entry.turn_index
       case "duration": return copy.seconds(numberFormatter.format(entry.duration_seconds))
@@ -314,6 +383,16 @@ export function ConversationHistoryPage() {
             <span className="min-w-0 truncate">{entry.user_name}</span>
           </button>
         )
+      case "clientType":
+      case "modelName":
+      case "thinkingDepth": {
+        const text = detailText(entry, column)
+        return (
+          <span className="block max-w-[180px] truncate" title={text}>
+            {text}
+          </span>
+        )
+      }
       case "task":
         return (
           <button
@@ -413,6 +492,31 @@ export function ConversationHistoryPage() {
                 }
               />
             )}
+            {visibleFields.has("model") && (
+              <div className="relative w-40 max-w-full">
+                <Input
+                  aria-label={modelLabel}
+                  placeholder={modelLabel}
+                  className="truncate pe-8"
+                  maxLength={200}
+                  value={modelText}
+                  title={modelText || undefined}
+                  onChange={(event) => editModel(event.target.value)}
+                />
+                {modelText && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="absolute end-1 top-1 size-7"
+                    aria-label={`${t("pages.sessionReporting.memberAnalysis.clear")} ${modelLabel}`}
+                    onClick={clearModel}
+                  >
+                    <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            )}
             {visibleFields.has("content") && (
               <Input
                 className="w-full sm:w-44"
@@ -427,7 +531,7 @@ export function ConversationHistoryPage() {
               <>
                 <DatePickerField
                   id="conversation-history-from"
-                  className="w-full sm:w-36"
+                  className="w-28 sm:w-28"
                   label={copy.from}
                   placeholder={copy.from}
                   locale={locale}
@@ -439,7 +543,7 @@ export function ConversationHistoryPage() {
                 />
                 <DatePickerField
                   id="conversation-history-until"
-                  className="w-full sm:w-36"
+                  className="w-28 sm:w-28"
                   label={copy.until}
                   placeholder={copy.until}
                   locale={locale}
@@ -474,6 +578,7 @@ export function ConversationHistoryPage() {
                           else next.delete(key)
                           return next
                         })
+                        if (!checked && key === "model") clearModel()
                         if (!checked && key === "user")
                           setDraft((current) => ({
                             ...current,

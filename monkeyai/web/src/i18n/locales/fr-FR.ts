@@ -608,6 +608,9 @@ export const frFR = {
     "done": "Terminer"
   },
   conversationUi: {
+    "modelName": "Nom du modèle",
+    "thinkingDepth": "Niveau de raisonnement",
+    "thinkingEnabled": "Activé",
     "task": "Session",
     "taskId": "ID de session",
     "user": "Utilisateur",

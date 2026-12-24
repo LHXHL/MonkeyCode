@@ -608,6 +608,9 @@ export const zhTW = {
     "done": "完成"
   },
   conversationUi: {
+    "modelName": "模型名稱",
+    "thinkingDepth": "思考深度",
+    "thinkingEnabled": "已開啟",
     "task": "會話名稱",
     "taskId": "會話 ID",
     "user": "使用者",

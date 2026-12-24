@@ -2,6 +2,7 @@ package stats
 
 import (
 	"encoding/json"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -107,6 +108,22 @@ func TestModelMessageDistributionScopeAndBoundaries(t *testing.T) {
 	}
 	if distribution["until"] != out["generated_at"] {
 		t.Fatal(out)
+	}
+	bounds := url.Values{"from": {distribution["from"].(string)}, "until": {distribution["until"].(string)}}
+	for _, filter := range []struct {
+		query string
+		count int
+	}{
+		{"model_id=" + model, 2},
+		{"model_id=" + other, 1},
+		{"model_id=unknown", 2},
+		{"exclude_model_ids=" + model + "," + other, 3},
+		{"exclude_model_ids=" + model + ",unknown", 2},
+	} {
+		for _, task := range []string{"", "&task_id=" + session} {
+			page := request(t, s, "/statistics/conversations?"+bounds.Encode()+"&"+filter.query+task, 200)
+			assertHistoryPage(t, page, false, filter.count)
+		}
 	}
 	sessionOverview := request(t, s, sessionOverviewPath, 200)["last_24h"].(map[string]any)
 	if !reflect.DeepEqual(models, sessionOverview["models"]) || distribution["total_messages"] != sessionOverview["messages"] {

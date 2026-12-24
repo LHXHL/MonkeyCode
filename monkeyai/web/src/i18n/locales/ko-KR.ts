@@ -608,6 +608,9 @@ export const koKR = {
     "done": "완료"
   },
   conversationUi: {
+    "modelName": "모델 이름",
+    "thinkingDepth": "사고 깊이",
+    "thinkingEnabled": "켜짐",
     "task": "세션 이름",
     "taskId": "세션 ID",
     "user": "사용자",

@@ -608,6 +608,9 @@ export const jaJP = {
     "done": "完了"
   },
   conversationUi: {
+    "modelName": "モデル名",
+    "thinkingDepth": "思考の深さ",
+    "thinkingEnabled": "オン",
     "task": "セッション名",
     "taskId": "セッション ID",
     "user": "ユーザー",

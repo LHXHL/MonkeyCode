@@ -34,51 +34,68 @@ SELECT jsonb_build_object(
     'started_at', t.started_at, 'ended_at', t.ended_at,
     'duration_seconds', extract(epoch FROM (t.ended_at - t.started_at)),
     'input_text', t.input_text, 'input_text_truncated', t.input_text_truncated, 'input_kind', t.input_kind,
+    'model_name', nullif(btrim(m.display_name), ''), 'input_client_type', t.input_client_type,
+    'thinking_enabled', t.thinking_enabled, 'thinking_effort', t.thinking_effort,
     'input_tokens', t.input_tokens, 'output_tokens', t.output_tokens,
     'outcome', t.stop_reason, 'error_code', t.error_code,
     'is_completed', CASE WHEN t.stop_reason = 'unknown' THEN NULL ELSE t.stop_reason = 'complete' END)
 FROM session_turns t
 JOIN sessions s ON s.id = t.session_id
 JOIN users u ON u.id = s.owner_user_id
+LEFT JOIN models m ON m.id = t.model_id
 WHERE ($1::uuid[] IS NULL OR s.owner_user_id = ANY($1::uuid[])) AND s.deleted_at IS NULL AND s.purged_at IS NULL
     AND s.reporting_enabled_at IS NOT NULL AND s.placeholder = false
     AND s.parent_session_id IS NULL
     AND ($2::uuid IS NULL OR s.owner_user_id = $2::uuid)
-    AND ($3::text = '' OR s.id = nullif($3::text, '')::uuid)
-    AND ($4::text = '' OR strpos(lower(s.title), lower($4::text)) > 0)
-    AND ($5::text = ''
-        OR strpos(lower(u.name), lower($5::text)) > 0
-        OR strpos(lower(u.email), lower($5::text)) > 0)
-    AND ($6::text = '' OR strpos(lower(t.input_text), lower($6::text)) > 0)
-    AND ($7::timestamptz IS NULL OR t.started_at >= $7)
-    AND ($8::timestamptz IS NULL OR t.started_at < $8)
+    AND ($3::uuid[] IS NULL OR (
+        ($4::timestamptz IS NULL OR s.started_at < $4)
+        AND (CASE WHEN t.model_id IS NULL THEN $5::boolean
+                  ELSE t.model_id = ANY($3::uuid[]) END) <> $6::boolean
+    ))
+    AND ($7::text = '' OR s.id = nullif($7::text, '')::uuid)
+    AND ($8::text = '' OR strpos(lower(s.title), lower($8::text)) > 0)
+    AND ($9::text = '' OR strpos(lower(m.display_name), lower($9::text)) > 0)
+    AND ($10::text = ''
+        OR strpos(lower(u.name), lower($10::text)) > 0
+        OR strpos(lower(u.email), lower($10::text)) > 0)
+    AND ($11::text = '' OR strpos(lower(t.input_text), lower($11::text)) > 0)
+    AND ($12::timestamptz IS NULL OR t.started_at >= $12)
+    AND ($4::timestamptz IS NULL OR t.started_at < $4)
 ORDER BY t.started_at DESC, s.id DESC, t.turn_index DESC
-LIMIT $10 OFFSET $9
+LIMIT $14 OFFSET $13
 `
 
 type ListConversationsParams struct {
-	VisibleUsers []string
-	UserID       *string
-	TaskID       string
-	TitleQuery   string
-	UserQuery    string
-	ContentQuery string
-	FromTime     *time.Time
-	UntilTime    *time.Time
-	Offset       int32
-	Limit        int32
+	VisibleUsers  []string
+	UserID        *string
+	ModelIds      []string
+	UntilTime     *time.Time
+	MatchUnknown  bool
+	ExcludeModels bool
+	TaskID        string
+	TitleQuery    string
+	ModelQuery    string
+	UserQuery     string
+	ContentQuery  string
+	FromTime      *time.Time
+	Offset        int32
+	Limit         int32
 }
 
 func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsParams) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, listConversations,
 		arg.VisibleUsers,
 		arg.UserID,
+		arg.ModelIds,
+		arg.UntilTime,
+		arg.MatchUnknown,
+		arg.ExcludeModels,
 		arg.TaskID,
 		arg.TitleQuery,
+		arg.ModelQuery,
 		arg.UserQuery,
 		arg.ContentQuery,
 		arg.FromTime,
-		arg.UntilTime,
 		arg.Offset,
 		arg.Limit,
 	)
@@ -180,42 +197,55 @@ SELECT jsonb_build_object(
     'started_at', t.started_at, 'ended_at', t.ended_at,
     'duration_seconds', extract(epoch FROM (t.ended_at - t.started_at)),
     'input_text', t.input_text, 'input_text_truncated', t.input_text_truncated, 'input_kind', t.input_kind,
+    'model_name', nullif(btrim(m.display_name), ''), 'input_client_type', t.input_client_type,
+    'thinking_enabled', t.thinking_enabled, 'thinking_effort', t.thinking_effort,
     'input_tokens', t.input_tokens, 'output_tokens', t.output_tokens,
     'outcome', t.stop_reason, 'error_code', t.error_code,
     'is_completed', CASE WHEN t.stop_reason = 'unknown' THEN NULL ELSE t.stop_reason = 'complete' END)
 FROM session_turns t
 JOIN sessions s ON s.id = t.session_id
 JOIN users u ON u.id = s.owner_user_id
+LEFT JOIN models m ON m.id = t.model_id
 WHERE ($1::uuid[] IS NULL OR s.owner_user_id = ANY($1::uuid[])) AND t.session_id = nullif($2::text, '')::uuid
     AND ($3::uuid IS NULL OR s.owner_user_id = $3::uuid)
-    AND ($4::timestamptz IS NULL OR t.started_at >= $4)
-    AND ($5::timestamptz IS NULL OR t.started_at <= $5)
+    AND ($4::uuid[] IS NULL OR (
+        ($5::timestamptz IS NULL OR s.started_at < $5)
+        AND (CASE WHEN t.model_id IS NULL THEN $6::boolean
+                  ELSE t.model_id = ANY($4::uuid[]) END) <> $7::boolean
+    ))
+    AND ($8::timestamptz IS NULL OR t.started_at >= $8)
+    AND ($9::timestamptz IS NULL OR t.started_at <= $9)
     AND s.deleted_at IS NULL AND s.purged_at IS NULL
     AND s.reporting_enabled_at IS NOT NULL AND s.placeholder = false
     AND s.parent_session_id IS NULL
     AND ($2::text = '' OR s.id = nullif($2::text, '')::uuid)
-    AND ($6::text = '' OR strpos(lower(s.title), lower($6::text)) > 0)
-    AND ($7::text = ''
-        OR strpos(lower(u.name), lower($7::text)) > 0
-        OR strpos(lower(u.email), lower($7::text)) > 0)
-    AND ($8::text = '' OR strpos(lower(t.input_text), lower($8::text)) > 0)
-    AND ($9::timestamptz IS NULL OR t.started_at >= $9)
-    AND ($10::timestamptz IS NULL OR t.started_at < $10)
+    AND ($10::text = '' OR strpos(lower(s.title), lower($10::text)) > 0)
+    AND ($11::text = '' OR strpos(lower(m.display_name), lower($11::text)) > 0)
+    AND ($12::text = ''
+        OR strpos(lower(u.name), lower($12::text)) > 0
+        OR strpos(lower(u.email), lower($12::text)) > 0)
+    AND ($13::text = '' OR strpos(lower(t.input_text), lower($13::text)) > 0)
+    AND ($14::timestamptz IS NULL OR t.started_at >= $14)
+    AND ($5::timestamptz IS NULL OR t.started_at < $5)
 ORDER BY t.started_at DESC, s.id DESC, t.turn_index DESC
-LIMIT $12 OFFSET $11
+LIMIT $16 OFFSET $15
 `
 
 type ListTaskConversationsParams struct {
 	VisibleUsers  []string
 	TaskID        string
 	UserID        *string
+	ModelIds      []string
+	UntilTime     *time.Time
+	MatchUnknown  bool
+	ExcludeModels bool
 	FirstTurnTime *time.Time
 	LastTurnTime  *time.Time
 	TitleQuery    string
+	ModelQuery    string
 	UserQuery     string
 	ContentQuery  string
 	FromTime      *time.Time
-	UntilTime     *time.Time
 	Offset        int32
 	Limit         int32
 }
@@ -225,13 +255,17 @@ func (q *Queries) ListTaskConversations(ctx context.Context, arg ListTaskConvers
 		arg.VisibleUsers,
 		arg.TaskID,
 		arg.UserID,
+		arg.ModelIds,
+		arg.UntilTime,
+		arg.MatchUnknown,
+		arg.ExcludeModels,
 		arg.FirstTurnTime,
 		arg.LastTurnTime,
 		arg.TitleQuery,
+		arg.ModelQuery,
 		arg.UserQuery,
 		arg.ContentQuery,
 		arg.FromTime,
-		arg.UntilTime,
 		arg.Offset,
 		arg.Limit,
 	)

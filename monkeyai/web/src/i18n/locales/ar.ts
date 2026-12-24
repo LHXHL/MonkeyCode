@@ -608,6 +608,9 @@ export const ar = {
     "done": "تم"
   },
   conversationUi: {
+    "modelName": "اسم النموذج",
+    "thinkingDepth": "مستوى التفكير",
+    "thinkingEnabled": "مفعّل",
     "task": "الجلسة",
     "taskId": "معرّف الجلسة",
     "user": "المستخدم",

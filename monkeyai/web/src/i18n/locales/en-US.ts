@@ -333,6 +333,9 @@ export const enUS = {
     "done": "Done"
   },
   conversationUi: {
+    "modelName": "Model name",
+    "thinkingDepth": "Reasoning depth",
+    "thinkingEnabled": "Enabled",
     "task": "Session",
     "taskId": "Session ID",
     "user": "User",

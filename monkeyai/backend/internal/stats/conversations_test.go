@@ -29,7 +29,13 @@ func TestConversationFilters(t *testing.T) {
 	if !f.params.FromTime.Equal(time.Date(2026, 9, 7, 16, 0, 0, 0, time.UTC)) {
 		t.Fatal("应正确解析带时区时间")
 	}
+	f, err = parseConversationFilter(httptest.NewRequest("GET", "/statistics/conversations?model_id=unknown", nil))
+	if err != nil || f.params.ModelIds == nil || !f.params.MatchUnknown || f.params.ExcludeModels {
+		t.Fatalf("未知模型不能退化成不筛选: %+v %v", f, err)
+	}
 	for _, query := range []string{
+		"model_id=bad", "exclude_model_ids=bad", "model_id=unknown&exclude_model_ids=unknown",
+		"exclude_model_ids=unknown,unknown,unknown,unknown,unknown,unknown",
 		"page=0", "page=-1", "page=x", "page=1000001", "page_size=0", "page_size=5001",
 		"task_id=bad", "from=bad", "until=2026-09-09T00:00:00",
 		"from=2026-09-09T00:00:00Z&until=2026-09-08T00:00:00Z",
@@ -55,6 +61,42 @@ func conversationTurn(t *testing.T, s *Service, session string, turn int, at tim
 	exec(t, s, `INSERT INTO session_turns(session_id,turn_index,facts_version,report_hash,input_seq,started_at,ended_at,stop_reason,resources_snapshot_id,input_kind,input_text,input_tokens,output_tokens)
 		VALUES($1,$2,1,'hash',1,$3,$4,$5,'snapshot','prompt',$6,$7,$8)`,
 		session, turn, at, at.Add(1250*time.Millisecond), outcome, text, input, output)
+}
+
+func TestConversationModelAndInput(t *testing.T) {
+	s, user, model := fixture(t)
+	id, now := resource.ID(), s.now()
+	conversationSession(t, s, user, id, "会话", now)
+	conversationTurn(t, s, id, 1, now, "complete", "历史消息", nil, nil)
+	conversationTurn(t, s, id, 2, now, "complete", "桌面端消息", 1, 2)
+	exec(t, s, `UPDATE session_turns SET model_id=$2,input_client_type='desktop',thinking_enabled=true,thinking_effort='high'
+		WHERE session_id=$1 AND turn_index=2`, id, model)
+	for _, path := range []string{"/statistics/conversations", "/statistics/conversations?task_id=" + id} {
+		out := request(t, s, path, 200)
+		assertHistoryPage(t, out, false, 2)
+		items := out["items"].([]any)
+		row := items[0].(map[string]any)
+		if row["model_name"] != "历史模型" || row["input_client_type"] != "desktop" || row["thinking_enabled"] != true || row["thinking_effort"] != "high" {
+			t.Fatalf("%s 未返回本轮模型展示名称、输入来源和思考配置: %v", path, row)
+		}
+		for _, field := range []string{"model_name", "input_client_type", "thinking_enabled", "thinking_effort"} {
+			if value, ok := items[1].(map[string]any)[field]; !ok || value != nil {
+				t.Fatalf("%s 未上报的 %s 应为 null", path, field)
+			}
+		}
+	}
+	exec(t, s, `UPDATE models SET display_name='测试 Alpha 模型' WHERE id=$1`, model)
+	for _, task := range []string{"", "&task_id=" + id} {
+		path := "/statistics/conversations?model_name="
+		assertHistoryPage(t, request(t, s, path+url.QueryEscape("  alpH  ")+task, 200), false, 1)
+		assertHistoryPage(t, request(t, s, path+"upstream"+task, 200), false, 0)
+		assertHistoryPage(t, request(t, s, path+"%25"+task, 200), false, 0)
+	}
+	exec(t, s, `UPDATE models SET display_name='  ' WHERE id=$1`, model)
+	out := request(t, s, "/statistics/conversations", 200)
+	if name := out["items"].([]any)[0].(map[string]any)["model_name"]; name != nil {
+		t.Fatalf("展示名称为空时不应回退到模型 ID: %v", name)
+	}
 }
 
 func TestConversationsHistory(t *testing.T) {

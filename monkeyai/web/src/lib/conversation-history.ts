@@ -20,6 +20,10 @@ export type Conversation = {
   input_text: string | null
   input_text_truncated: boolean
   input_kind: string
+  model_name: string | null
+  input_client_type: string | null
+  thinking_enabled: boolean | null
+  thinking_effort: string | null
   input_tokens: number | null
   output_tokens: number | null
   outcome: ConversationOutcome
@@ -56,6 +60,9 @@ export function conversationQuery(
     taskId: string
     user: string
     userId?: string
+    modelId?: string
+    modelName?: string
+    excludeModelIds?: string
     content: string
     from?: string
     until?: string
@@ -72,6 +79,10 @@ export function conversationQuery(
     ["task_id", filters.taskId],
     ["user", filters.userId ? "" : filters.user],
     ["user_id", filters.userId ?? ""],
+    ["model_id", filters.modelId ?? ""],
+    // 在模型分布的精确筛选链接中，名称只用于回显。
+    ["model_name", filters.modelId || filters.excludeModelIds ? "" : (filters.modelName ?? "")],
+    ["exclude_model_ids", filters.excludeModelIds ?? ""],
     ["content", filters.content],
   ]) {
     const trimmed = value.trim()
