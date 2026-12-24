@@ -1,6 +1,7 @@
 import { Activity01Icon, Loading03Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useTranslation } from "react-i18next"
+import { Link } from "react-router-dom"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
@@ -8,6 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { CONSOLE_ROUTES } from "@/lib/routes"
 import type { ModelMessageDistribution } from "@/lib/statistics"
 
 const modelColors = [
@@ -119,6 +121,20 @@ export function ModelMessageDistributionCard({
               >
                 {models.map((model) => {
                   const share = model.messages / Math.max(1, total)
+                  const params = new URLSearchParams({
+                    from: distribution.from,
+                    until: distribution.until,
+                  })
+                  if (model.id === "other") {
+                    // 排除色条上单列的模型，避免把长尾模型全部写入链接。
+                    params.set(
+                      "exclude_model_ids",
+                      models.slice(0, -1).map((item) => item.id).join(",")
+                    )
+                  } else {
+                    params.set("model_id", model.id)
+                    if (model.id !== "unknown") params.set("model_name", model.name)
+                  }
                   const hint = t(`${key}.modelMessageDistributionDetail`, {
                     model: model.name,
                     amount: number.format(model.messages),
@@ -128,12 +144,12 @@ export function ModelMessageDistributionCard({
                     <Tooltip key={model.id}>
                       <TooltipTrigger
                         render={
-                          <span
-                            tabIndex={0}
+                          <Link
+                            to={`${CONSOLE_ROUTES.conversationHistory}?${params}`}
                             data-model-id={model.id}
                             data-count={model.messages}
                             aria-label={hint}
-                            className="block h-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/50"
+                            className="block h-full cursor-pointer outline-none hover:brightness-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/50"
                             style={{
                               width: `${share * 100}%`,
                               backgroundColor: model.color,
