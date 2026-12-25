@@ -48,9 +48,9 @@ func TestPostgresVerdictLifecycle(t *testing.T) {
 	migrate("000069_prompt_audit.up")
 	exec("INSERT INTO rules(id,revision,audit_safe) VALUES ('" + testID + "',1,true)")
 	exec("INSERT INTO skills(id,revision,audit_safe,audit_reason) VALUES ('" + testID + "',1,false,'旧风险')")
-	migrate("000075_prompt_audit_verdict.up")
+	migrate("000076_prompt_audit_verdict.up")
 	exec("INSERT INTO experts(id,revision,prompt) VALUES ('" + testID + "',1,'专家提示词')")
-	migrate("000076_expert_prompt_audit.up")
+	migrate("000077_expert_prompt_audit.up")
 	db := sqlc.New(tx)
 	if row, e := db.ExpertPrompt(ctx, testID); e != nil || row.Revision != 1 || row.Prompt != "专家提示词" {
 		t.Fatalf("读取专家正文失败：%v", e)
@@ -103,8 +103,8 @@ func TestPostgresVerdictLifecycle(t *testing.T) {
 		save("safe", nil, 1)
 		check("safe", "")
 		save("malicious", &reason, 1)
-		migrate("000075_prompt_audit_verdict.up")
-		migrate("000076_expert_prompt_audit.up")
+		migrate("000076_prompt_audit_verdict.up")
+		migrate("000077_expert_prompt_audit.up")
 		check("malicious", reason)
 		if table == "experts" {
 			exec("UPDATE experts SET prompt='改写提示词'")
@@ -116,9 +116,9 @@ func TestPostgresVerdictLifecycle(t *testing.T) {
 		save("safe", nil, 0)
 		check("", "")
 	}
-	migrate("000076_expert_prompt_audit.down")
+	migrate("000077_expert_prompt_audit.down")
 	exec("UPDATE experts SET prompt='迁移回滚'")
-	migrate("000075_prompt_audit_verdict.down")
+	migrate("000076_prompt_audit_verdict.down")
 	exec("UPDATE rules SET revision=revision+1; UPDATE skills SET revision=revision+1")
 	migrate("000069_prompt_audit.down")
 }
