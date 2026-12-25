@@ -984,6 +984,10 @@ export const zhCN = {
   },
 
   resources: {
+    tagFilter: "按标签筛选",
+    selectAllTags: "全选",
+    invertTags: "反选",
+    clearTagFilter: "清空",
     batchScan: {
       title: "批量安全扫描",
       selection: "已选 {{count}} 项，选择一个模型逐项扫描。",

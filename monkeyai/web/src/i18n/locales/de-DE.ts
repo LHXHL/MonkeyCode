@@ -917,6 +917,10 @@ export const deDE = {
   },
 
   resources: {
+    tagFilter: "Nach Tag filtern",
+    selectAllTags: "Alle",
+    invertTags: "Umkehren",
+    clearTagFilter: "Löschen",
     batchScan: {
       title: "Sammelprüfung auf Sicherheitsrisiken",
       selection: "Ausgewählte Einträge: {{count}}. Wählen Sie ein Modell für die Prüfung der Reihe nach.",

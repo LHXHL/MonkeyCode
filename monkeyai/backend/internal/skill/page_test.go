@@ -116,6 +116,31 @@ func TestResourceSearchAndPagination(t *testing.T) {
 		}
 		return out
 	}
+	t.Run("标签与关键词和归属组合后再分页", func(t *testing.T) {
+		a, b, deleted := resource.ID(), resource.ID(), resource.ID()
+		exec(`INSERT INTO tags (id, name, created_by_user_id, deleted_at) VALUES
+			($1,'研发',$4,NULL), ($2,'测试',$4,NULL), ($3,'旧标签',$4,now())`, a, b, deleted, owner)
+		exec(`INSERT INTO resource_tags (resource_type,resource_id,tag_id,assigned_by_user_id) VALUES
+			('skill',$1,$6,$9), ('rule',$2,$6,$9), ('skill',$2,$8,$9),
+			('skill',$3,$6,$9), ('skill',$3,$7,$9), ('skill',$4,$7,$9), ('skill',$5,$6,$9)`,
+			id(1), id(2), id(4), id(6), id(201), a, b, deleted, owner)
+		query := url.Values{"ownership_type": {"system"}, "q": {"needlealpha"}, "limit": {"1"}, "tag_ids": {a, b + "," + deleted}}
+		first := get(t, query)
+		if len(first.Items) != 1 || first.Items[0].String("id") != id(4) || first.NextCursor != id(4) {
+			t.Fatalf("标签筛选第一页错误: %+v", first)
+		}
+		query.Set("cursor", first.NextCursor)
+		second := get(t, query)
+		if len(second.Items) != 1 || second.Items[0].String("id") != id(6) || second.NextCursor != "" {
+			t.Fatalf("标签筛选末页错误: %+v", second)
+		}
+		query.Del("cursor")
+		query.Set("ownership_type", "user")
+		user := get(t, query)
+		if len(user.Items) != 1 || user.Items[0].String("id") != id(201) || user.NextCursor != "" {
+			t.Fatalf("用户技能标签筛选错误: %+v", user)
+		}
+	})
 	for _, tc := range []struct {
 		name, ownership, search string
 		want                    []string

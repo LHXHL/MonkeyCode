@@ -1004,6 +1004,10 @@ export const enUS = {
   },
 
   resources: {
+    tagFilter: "Filter by tag",
+    selectAllTags: "Select all",
+    invertTags: "Invert",
+    clearTagFilter: "Clear",
     batchScan: {
       title: "Batch security scan",
       selection: "Selected items: {{count}}. Choose a model to scan them one at a time.",

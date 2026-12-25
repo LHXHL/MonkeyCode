@@ -915,6 +915,10 @@ export const koKR = {
   },
 
   resources: {
+    tagFilter: "태그로 필터링",
+    selectAllTags: "전체 선택",
+    invertTags: "선택 반전",
+    clearTagFilter: "초기화",
     batchScan: {
       title: "일괄 보안 검사",
       selection: "선택한 항목 {{count}}개를 차례로 검사할 모델을 선택하세요.",

@@ -916,6 +916,10 @@ export const jaJP = {
   },
 
   resources: {
+    tagFilter: "タグで絞り込む",
+    selectAllTags: "全選択",
+    invertTags: "選択を反転",
+    clearTagFilter: "クリア",
     batchScan: {
       title: "一括セキュリティスキャン",
       selection: "選択した {{count}} 件を順番にスキャンします。モデルを選択してください。",

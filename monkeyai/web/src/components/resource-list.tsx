@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons"
@@ -7,6 +7,8 @@ import {
   type ResourceType,
 } from "@/hooks/use-resource-list"
 import { ResourceNotice } from "@/components/resource-notice"
+import { SkillTagSelect } from "@/components/skill-tag-select"
+import { useSkillTags } from "@/hooks/use-skill-tags"
 import { PageSizeSelect } from "@/components/page-size-select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -42,6 +44,9 @@ export function ResourceList({
   children,
 }: Props) {
   const { t } = useTranslation()
+  const { tags } = useSkillTags()
+  const tagFilterId = useId()
+  const [filterOpen, setFilterOpen] = useState(false)
   const busy = page.pending || pending
   const placeholder = searchPlaceholder ?? t("resources.ruleSearchPlaceholder")
   return (
@@ -60,22 +65,34 @@ export function ResourceList({
               {userLabel}
             </TabsTrigger>
           </TabsList>
-          <form
-            className={cn(
-              "order-2 flex basis-full items-center gap-2 sm:order-none sm:min-w-40 sm:max-w-72 sm:flex-1 sm:basis-0",
-              searchClassName
-            )}
-            onSubmit={page.handleSearch}
-          >
-            <Input
-              type="search"
-              value={page.searchDraft}
-              onChange={(event) => page.setSearchDraft(event.target.value)}
-              placeholder={placeholder}
-              aria-label={placeholder}
-              disabled={busy}
-            />
-          </form>
+          <div className="order-2 flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto">
+            <form
+              className={cn("min-w-0 flex-1 sm:w-56 sm:flex-none", searchClassName)}
+              onSubmit={page.handleSearch}
+            >
+              <Input
+                type="search"
+                value={page.searchDraft}
+                onChange={(event) => page.setSearchDraft(event.target.value)}
+                placeholder={placeholder}
+                aria-label={placeholder}
+                disabled={busy}
+              />
+            </form>
+            <div className="w-36 max-w-[48%] shrink-0 sm:max-w-none">
+              <SkillTagSelect
+                id={tagFilterId}
+                filterMode
+                disabled={busy}
+                open={filterOpen}
+                options={tags}
+                placeholder={t("resources.tagFilter")}
+                value={page.tagIds}
+                onOpenChange={setFilterOpen}
+                onValueChange={page.setTagIds}
+              />
+            </div>
+          </div>
           {(page.type === "system" || showUserActions) && actions}
         </div>
         <TabsContent
@@ -84,7 +101,7 @@ export function ResourceList({
           className="min-h-0 overflow-hidden"
         >
           <ScrollArea
-            key={`${page.search}:${page.page}:${page.pageSize}`}
+            key={`${page.search}:${page.tagIds.join(",")}:${page.page}:${page.pageSize}`}
             className="h-full"
           >
             <div className="flex flex-col gap-4 p-px">

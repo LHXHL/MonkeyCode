@@ -1321,12 +1321,20 @@ export function ModelsPage() {
   return (
     <section className="flex h-[calc(100vh-4rem)] min-h-0 flex-none flex-col gap-4 p-4 pt-0 md:h-[calc(100vh-5rem)]">
       <ResourceList
-        page={remote}
+        page={{
+          ...remote,
+          setTagIds: (ids) => {
+            exitSelection()
+            remote.setTagIds(ids)
+          },
+        }}
         pending={saving || batchPending}
         typeLabel={t("pages.models.type")}
         systemLabel={t("pages.models.systemModel")}
         userLabel={t("pages.models.userModel")}
-        searchPlaceholder={t("resources.modelSearchPlaceholder")}
+        searchPlaceholder={t("resources.searchPlaceholder", {
+          resource: t("pages.models.title"),
+        })}
         searchClassName="sm:max-w-44 sm:flex-none"
         actions={
           <>

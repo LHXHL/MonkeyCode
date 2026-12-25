@@ -255,6 +255,11 @@ WHERE
     deleted_at IS NULL
     AND ($1::jsonb ->> 'ownership' = ''
         OR t.ownership_type = $1::jsonb ->> 'ownership')
+    AND ($1::jsonb ->> 'tag_ids' IS NULL OR EXISTS (
+        SELECT 1 FROM resource_tags rt JOIN tags tag ON tag.id = rt.tag_id
+        WHERE rt.resource_type = 'skill' AND rt.resource_id = t.id
+            AND tag.deleted_at IS NULL AND ($1::jsonb -> 'tag_ids') ? rt.tag_id::text
+    ))
     AND (strpos(lower(name), lower($1::jsonb ->> 'search')) > 0
         OR strpos(lower(description), lower($1::jsonb ->> 'search')) > 0)
     AND ($1::jsonb ->> 'cursor' = ''

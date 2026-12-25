@@ -41,6 +41,8 @@ The public sign-in, branding, capabilities, and versioned avatar routes do not t
 
 ### Pagination
 
+For models, knowledge bases, skills, experts, connectors, and rules, use `tag_ids` (repeated or comma-separated) or `tag_id` from `GET /api/admin/v1/tags`. The list includes each resource once if it matches any selected active tag and the other filters. Keep the filters when paging and omit `cursor` when changing them.
+
 | Pattern | Examples and stopping rule |
 | --- | --- |
 | `page`, `page_size`, `total` | Audits start at page 1, default to 20 per page, and allow up to 500. Use `total` as the count of matching records. |

@@ -848,7 +848,10 @@ func (c *CRUD) Register(r chi.Router) {
 			Fail(r.Context(), w, Invalid("所有权类型无效"))
 			return
 		}
-		filter, err := json.Marshal(Object{"ownership": ownership, "search": r.URL.Query().Get("q"), "cursor": r.URL.Query().Get("cursor"), "limit": limit + 1})
+		filter, err := json.Marshal(Object{
+			"ownership": ownership, "search": r.URL.Query().Get("q"), "tag_ids": QueryTagIDs(r),
+			"cursor": r.URL.Query().Get("cursor"), "limit": limit + 1,
+		})
 		if err != nil {
 			Fail(r.Context(), w, err)
 			return

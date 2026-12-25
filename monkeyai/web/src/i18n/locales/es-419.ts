@@ -916,6 +916,10 @@ export const es419 = {
   },
 
   resources: {
+    tagFilter: "Filtrar por etiqueta",
+    selectAllTags: "Todos",
+    invertTags: "Invertir",
+    clearTagFilter: "Limpiar",
     batchScan: {
       title: "Análisis de seguridad por lotes",
       selection: "Elementos seleccionados: {{count}}. Elige un modelo para analizarlos uno por uno.",

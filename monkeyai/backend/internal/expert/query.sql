@@ -64,6 +64,11 @@ WHERE
     deleted_at IS NULL
     AND (sqlc.arg(filter)::jsonb ->> 'ownership' = ''
         OR t.ownership_type = sqlc.arg(filter)::jsonb ->> 'ownership')
+    AND (sqlc.arg(filter)::jsonb ->> 'tag_ids' IS NULL OR EXISTS (
+        SELECT 1 FROM resource_tags rt JOIN tags tag ON tag.id = rt.tag_id
+        WHERE rt.resource_type = 'expert' AND rt.resource_id = t.id
+            AND tag.deleted_at IS NULL AND (sqlc.arg(filter)::jsonb -> 'tag_ids') ? rt.tag_id::text
+    ))
     AND (strpos(lower(name), lower(sqlc.arg(filter)::jsonb ->> 'search')) > 0
         OR strpos(lower(description), lower(sqlc.arg(filter)::jsonb ->> 'search')) > 0
         OR strpos(lower(prompt), lower(sqlc.arg(filter)::jsonb ->> 'search')) > 0)

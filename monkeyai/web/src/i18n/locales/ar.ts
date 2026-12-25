@@ -915,6 +915,10 @@ export const ar = {
   },
 
   resources: {
+    tagFilter: "تصفية حسب الوسم",
+    selectAllTags: "تحديد الكل",
+    invertTags: "عكس التحديد",
+    clearTagFilter: "مسح",
     batchScan: {
       title: "فحص أمني جماعي",
       selection: "العناصر المحددة: {{count}}. اختر نموذجًا لفحصها بالترتيب.",

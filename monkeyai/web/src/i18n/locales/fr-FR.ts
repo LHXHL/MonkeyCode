@@ -919,6 +919,10 @@ export const frFR = {
   },
 
   resources: {
+    tagFilter: "Filtrer par étiquette",
+    selectAllTags: "Tout",
+    invertTags: "Inverser",
+    clearTagFilter: "Effacer",
     batchScan: {
       title: "Analyse de sécurité par lot",
       selection: "Éléments sélectionnés : {{count}}. Choisissez un modèle pour les analyser un à un.",

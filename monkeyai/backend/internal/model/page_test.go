@@ -173,6 +173,13 @@ func TestModelSearchAndPagination(t *testing.T) {
 			}
 		})
 	}
+	tag := resource.ID()
+	exec(`INSERT INTO tags (id, name, created_by_user_id) VALUES ($1, '模型标签', $2)`, tag, owner)
+	exec(`INSERT INTO resource_tags (resource_type,resource_id,tag_id,assigned_by_user_id) VALUES ('model',$1,$2,$3)`, id(201), tag, owner)
+	filtered := get(t, url.Values{"tag_id": {tag}})
+	if len(filtered.Items) != 1 || filtered.Items[0].String("id") != id(201) || filtered.NextCursor != "" {
+		t.Fatalf("仅传标签也应使用筛选查询: %+v", filtered)
+	}
 	unpaged := get(t, url.Values{"ownership_type": {"system"}})
 	if len(unpaged.Items) != len(allSystemIDs) || unpaged.NextCursor != "" {
 		t.Fatalf("未分页调用应保留完整列表: %+v", unpaged)

@@ -94,7 +94,7 @@ export function useResourceBatch(
   }
 
   return {
-    key: `${remote.type}:${remote.search}:${remote.page}:${remote.pageSize}`,
+    key: `${remote.type}:${remote.search}:${remote.tagIds.join(",")}:${remote.page}:${remote.pageSize}`,
     exit,
     toggle,
     isSelected: (id: string) => selecting && selectedIds.includes(id),
@@ -119,6 +119,12 @@ export function useResourceBatch(
     },
     page: {
       ...remote,
+      setTagIds: (ids: string[]) => {
+        if (!remote.pending) {
+          exit()
+          remote.setTagIds(ids)
+        }
+      },
       setType: (...args: Parameters<typeof remote.setType>) => {
         if (!remote.pending) {
           exit()

@@ -10,6 +10,7 @@ OpenAPI 源文件按调用方分为 `admin.yaml` 和 `agent.yaml`。管理后台
 
 通过 `GET /api/admin/v1/openapi/admin.yaml` 下载当前服务编译时嵌入的 OpenAPI 3.1 文档。使用管理后台登录会话或 `X-MK-API-TOKEN` 请求头，后者直接传原始密钥，不加 Bearer。文档包含所需的全部 Schema，不按角色或已安装的可选模块裁剪。账号权限和部署功能仍由服务端检查。修改文档后须重新构建并部署服务端。
 
+- **资源标签筛选**：大模型、知识库、技能、专家、连接器和规则列表支持 `tag_ids`（可重复传入或用逗号分隔），也可使用 `tag_id`。标签 ID 取自 `GET /api/admin/v1/tags`。资源命中任一所选标签，并同时符合 `q` 和 `ownership_type` 才返回。翻页时保留筛选条件，更换条件时清空 `cursor`。
 - **成员启停**：全局管理员先用 `GET /api/admin/v1/users/{userID}` 读取资料，再向同一路径发送 PATCH。必须同时提供 `name`、`role`、`status`，只切换状态时保留原姓名和角色。停用传 `disabled`，启用传 `active`。不能停用自己或移除自己的管理员角色。
 - **企业目录**：先用 `GET /api/admin/v1/ldap` 读取当前版本。绑定前调用 `POST /api/admin/v1/ldap/lookup` 核对目录和本地身份，向 `POST /api/admin/v1/ldap/bind` 提交相同的 revision、login、email，并将响应中的 `member_id`、`entry.subject` 分别传为 `memberID`、`subject`。绑定会清除本地密码并撤销旧登录授权。
 - **视频模型**：先按供应商和上游型号查询 `GET /api/admin/v1/models/video-capabilities`。保存时提交 `video_config` 和 `video_pricing`；默认值按已选模式配置，费率覆盖所有开放分辨率。通用模型探测接口只接受系统文本模型。

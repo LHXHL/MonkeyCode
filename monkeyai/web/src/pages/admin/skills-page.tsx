@@ -203,7 +203,7 @@ export function SkillsPage() {
     completed: 0,
     total: 0,
   })
-  const selectionKey = `${remote.type}:${remote.search}:${remote.page}:${remote.pageSize}`
+  const selectionKey = `${remote.type}:${remote.search}:${remote.tagIds.join(",")}:${remote.page}:${remote.pageSize}`
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingSkill, setEditingSkill] = useState<AgentSkill | null>(null)
   const [skillPendingDeletion, setSkillPendingDeletion] =
@@ -474,6 +474,10 @@ export function SkillsPage() {
       <ResourceList
         page={{
           ...remote,
+          setTagIds: (ids) => {
+            exitSelection()
+            remote.setTagIds(ids)
+          },
           setType: (type) => {
             exitSelection()
             remote.setType(type)

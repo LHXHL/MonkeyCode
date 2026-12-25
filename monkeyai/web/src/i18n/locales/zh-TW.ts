@@ -913,6 +913,10 @@ export const zhTW = {
   },
 
   resources: {
+    tagFilter: "依標籤篩選",
+    selectAllTags: "全選",
+    invertTags: "反選",
+    clearTagFilter: "清空",
     batchScan: {
       title: "批次安全掃描",
       selection: "已選 {{count}} 項，請選擇一個模型逐項掃描。",

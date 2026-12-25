@@ -916,6 +916,10 @@ export const ruRU = {
   },
 
   resources: {
+    tagFilter: "Фильтр по тегам",
+    selectAllTags: "Все",
+    invertTags: "Инверсия",
+    clearTagFilter: "Сбросить",
     batchScan: {
       title: "Пакетная проверка безопасности",
       selection: "Выбрано элементов: {{count}}. Выберите модель для их последовательной проверки.",

@@ -16,6 +16,11 @@ FROM models
 WHERE deleted_at IS NULL AND kind <> 'embedding'
     AND (sqlc.arg(filter)::jsonb ->> 'ownership' = ''
         OR ownership_type = sqlc.arg(filter)::jsonb ->> 'ownership')
+    AND (sqlc.arg(filter)::jsonb ->> 'tag_ids' IS NULL OR EXISTS (
+        SELECT 1 FROM resource_tags rt JOIN tags tag ON tag.id = rt.tag_id
+        WHERE rt.resource_type = 'model' AND rt.resource_id = models.id
+            AND tag.deleted_at IS NULL AND (sqlc.arg(filter)::jsonb -> 'tag_ids') ? rt.tag_id::text
+    ))
     AND (strpos(lower(display_name), lower(sqlc.arg(filter)::jsonb ->> 'search')) > 0
         OR strpos(lower(model_id), lower(sqlc.arg(filter)::jsonb ->> 'search')) > 0
         OR strpos(lower(base_url), lower(sqlc.arg(filter)::jsonb ->> 'search')) > 0)

@@ -219,6 +219,9 @@ export function KbPage() {
         typeLabel={t("pages.knowledgeBases.type")}
         systemLabel={t("pages.knowledgeBases.systemKnowledgeBase")}
         userLabel={t("pages.knowledgeBases.userKnowledgeBase")}
+        searchPlaceholder={t("resources.searchPlaceholder", {
+          resource: t("pages.knowledgeBases.title"),
+        })}
         actions={
           remote.type === "system" ? (
             <div className="ms-auto flex shrink-0 items-center gap-2"><KbModelSettings/><Dialog open={kbDialogOpen} onOpenChange={handleKbDialogOpenChange}>

@@ -10,13 +10,15 @@ import (
 
 	"github.com/chaitin/MonkeyCode/monkeyai/backend/internal/database"
 	"github.com/chaitin/MonkeyCode/monkeyai/backend/internal/model/sqlc"
+	"github.com/chaitin/MonkeyCode/monkeyai/backend/internal/resource"
 )
 
 type ListFilter struct {
-	Ownership string `json:"ownership"`
-	Search    string `json:"search"`
-	Cursor    string `json:"cursor"`
-	Limit     int    `json:"limit"`
+	Ownership string   `json:"ownership"`
+	Search    string   `json:"search"`
+	TagIDs    []string `json:"tag_ids,omitempty"`
+	Cursor    string   `json:"cursor"`
+	Limit     int      `json:"limit"`
 }
 
 func (s *Service) Page(ctx context.Context, filter ListFilter) ([]Model, string, error) {
@@ -72,7 +74,8 @@ func (s *Service) listModels(w http.ResponseWriter, r *http.Request) {
 	var items []Model
 	var next string
 	var err error
-	if query.Has("limit") || query.Has("cursor") || query.Has("q") {
+	tagIDs := resource.QueryTagIDs(r)
+	if query.Has("limit") || query.Has("cursor") || query.Has("q") || len(tagIDs) > 0 {
 		limit := 200
 		if raw := query.Get("limit"); raw != "" {
 			limit, err = strconv.Atoi(raw)
@@ -84,7 +87,10 @@ func (s *Service) listModels(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		items, next, err = s.Page(r.Context(), ListFilter{Ownership: ownership, Search: query.Get("q"), Cursor: query.Get("cursor"), Limit: limit})
+		items, next, err = s.Page(r.Context(), ListFilter{
+			Ownership: ownership, Search: query.Get("q"), TagIDs: tagIDs,
+			Cursor: query.Get("cursor"), Limit: limit,
+		})
 	} else {
 		items, err = s.List(r.Context(), ownership)
 	}

@@ -28,7 +28,8 @@ export function useResourcePage<T = ResourceRow>(
   cursor: string,
   search: string,
   itemsKey: "items" | "models" = "items",
-  pageSize = RESOURCE_PAGE_SIZE
+  pageSize = RESOURCE_PAGE_SIZE,
+  tagIds: readonly string[] = []
 ) {
   const { t } = useTranslation()
   const { showToast } = useAppToast()
@@ -42,6 +43,7 @@ export function useResourcePage<T = ResourceRow>(
   })
   if (cursor) query.set("cursor", cursor)
   if (search) query.set("q", search)
+  if (tagIds.length > 0) query.set("tag_ids", tagIds.join(","))
   const path = `${base}${endpoint}?${query}`
   const key = `${path}:${revision}`
   const current = result?.key === key ? result : undefined
@@ -111,6 +113,7 @@ export function useResourceList<T = ResourceRow>(
   const [pageSize, setPageSize] = useState(RESOURCE_PAGE_SIZE)
   const [searchDraft, setSearchDraft] = useState("")
   const [search, setSearch] = useState("")
+  const [tagIds, setTagIds] = useState<string[]>([])
   const [cursors, setCursors] = useState<Record<ResourceType, string[]>>({
     system: [""],
     user: [""],
@@ -122,7 +125,8 @@ export function useResourceList<T = ResourceRow>(
     pageCursors.at(-1) ?? "",
     search,
     itemsKey,
-    pageSize
+    pageSize,
+    tagIds
   )
   const previousPage = (ownership: ResourceType = type) => {
     setCursors((current) => ({
@@ -156,6 +160,12 @@ export function useResourceList<T = ResourceRow>(
     },
     type,
     setType,
+    tagIds,
+    setTagIds: (ids: string[]) => {
+      if (remote.pending) return
+      setTagIds(ids)
+      setCursors({ system: [""], user: [""] })
+    },
     searchDraft,
     setSearchDraft,
     search,

@@ -3920,9 +3920,11 @@ paths:
       summary: 查询模型
       description: |
         按 ownership_type 分别查询系统或用户模型。q 按名称、模型 ID 或上游地址进行不区分大小写的字面子串搜索。
-        提供 limit、cursor 或 q 时启用按 ID 稳定排序的游标分页；筛选在分页前执行，切换类型或关键词时应清空 cursor。
-        未提供上述三个参数时保留完整列表及创建时间倒序；next_cursor 为空表示无后续页。
+        提供 limit、cursor、q 或非空标签筛选时启用按 ID 稳定排序的游标分页；筛选在分页前执行，切换类型、关键词或标签时应清空 cursor。
+        未提供上述条件时保留完整列表及创建时间倒序；next_cursor 为空表示无后续页。
       parameters:
+        - {$ref: '#/components/parameters/ResourceTagID'}
+        - {$ref: '#/components/parameters/ResourceTagIDs'}
         - in: query
           name: q
           description: 按名称、模型 ID 或上游地址搜索；空值不筛选。
@@ -4388,6 +4390,8 @@ paths:
         '502':
           $ref: '#/components/responses/ResourceError502'
       parameters:
+      - {$ref: '#/components/parameters/ResourceTagID'}
+      - {$ref: '#/components/parameters/ResourceTagIDs'}
       - name: ownership_type
         in: query
         schema:
@@ -4707,6 +4711,8 @@ paths:
         '502':
           $ref: '#/components/responses/ResourceError502'
       parameters:
+      - {$ref: '#/components/parameters/ResourceTagID'}
+      - {$ref: '#/components/parameters/ResourceTagIDs'}
       - name: ownership_type
         in: query
         schema:
@@ -4992,6 +4998,8 @@ paths:
         '502':
           $ref: '#/components/responses/ResourceError502'
       parameters:
+      - {$ref: '#/components/parameters/ResourceTagID'}
+      - {$ref: '#/components/parameters/ResourceTagIDs'}
       - name: ownership_type
         in: query
         schema:
@@ -5291,6 +5299,8 @@ paths:
         '502':
           $ref: '#/components/responses/ResourceError502'
       parameters:
+      - {$ref: '#/components/parameters/ResourceTagID'}
+      - {$ref: '#/components/parameters/ResourceTagIDs'}
       - name: ownership_type
         in: query
         schema:
@@ -6890,6 +6900,8 @@ paths:
       summary: 分页查询知识库
       description: 仅返回 ownership_type 对应的系统或用户知识库；q 对名称和描述做不区分大小写的包含匹配。向量模型可选，未配置时仅启用 lexical 全文检索。
       parameters:
+        - {$ref: '#/components/parameters/ResourceTagID'}
+        - {$ref: '#/components/parameters/ResourceTagIDs'}
         - {name: ownership_type, in: query, schema: {type: string, enum: [system, user]}}
         - {name: q, in: query, schema: {type: string}}
         - {name: cursor, in: query, schema: {type: string}}
@@ -8581,6 +8593,18 @@ components:
       description: 文件内容或存储对象的缓存标识，不能替代资源详情返回的版本标识。
       schema: {type: string}
   parameters:
+    ResourceTagID:
+      name: tag_id
+      in: query
+      description: 单标签筛选，与 tag_ids 合并后按任一标签匹配。
+      schema: {type: string, format: uuid}
+    ResourceTagIDs:
+      name: tag_ids
+      in: query
+      style: form
+      explode: true
+      description: 可重复传参或用逗号分隔。匹配任一未删除标签，同一资源只返回一次；与 q 和 ownership_type 同时生效，分页前筛选。省略或全为空则不按标签筛选；切换标签时清空 cursor。
+      schema: {type: array, items: {type: string, format: uuid}}
     LoginConnectionID:
       name: connectionID
       in: path
