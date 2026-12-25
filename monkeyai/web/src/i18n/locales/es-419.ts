@@ -917,6 +917,12 @@ export const es419 = {
 
   resources: {
     tagFilter: "Filtrar por etiqueta",
+    statusFilter: {
+      label: "Estado de activación",
+      all: "Todos los estados",
+      enabled: "Habilitado",
+      disabled: "Deshabilitado",
+    },
     selectAllTags: "Todos",
     invertTags: "Invertir",
     clearTagFilter: "Limpiar",

@@ -5,6 +5,27 @@ import (
 	"testing"
 )
 
+func TestQueryEnabled(t *testing.T) {
+	for _, tc := range []struct {
+		query string
+		want  *bool
+		valid bool
+	}{
+		{"", nil, true},
+		{"?enabled=true", new(true), true},
+		{"?enabled=false&q=demo", new(false), true},
+		{"?enabled=", nil, false},
+		{"?enabled=invalid", nil, false},
+		{"?enabled=true&enabled=false", nil, false},
+	} {
+		query := httptest.NewRequest("GET", "/skills"+tc.query, nil).URL.Query()
+		got, valid := QueryEnabled(query)
+		if valid != tc.valid || (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+			t.Errorf("启用状态解析错误：%s", tc.query)
+		}
+	}
+}
+
 func TestParseCatalogFilter(t *testing.T) {
 	for _, tc := range []struct {
 		query, search, owner string

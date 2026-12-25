@@ -1005,6 +1005,12 @@ export const enUS = {
 
   resources: {
     tagFilter: "Filter by tag",
+    statusFilter: {
+      label: "Enabled status",
+      all: "All statuses",
+      enabled: "Enabled",
+      disabled: "Disabled",
+    },
     selectAllTags: "Select all",
     invertTags: "Invert",
     clearTagFilter: "Clear",

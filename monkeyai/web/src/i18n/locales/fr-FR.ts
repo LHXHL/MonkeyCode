@@ -920,6 +920,12 @@ export const frFR = {
 
   resources: {
     tagFilter: "Filtrer par étiquette",
+    statusFilter: {
+      label: "État d’activation",
+      all: "Tous les états",
+      enabled: "Activé",
+      disabled: "Désactivé",
+    },
     selectAllTags: "Tout",
     invertTags: "Inverser",
     clearTagFilter: "Effacer",

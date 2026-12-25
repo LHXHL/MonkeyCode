@@ -914,6 +914,12 @@ export const zhTW = {
 
   resources: {
     tagFilter: "依標籤篩選",
+    statusFilter: {
+      label: "啟用狀態",
+      all: "全部狀態",
+      enabled: "已啟用",
+      disabled: "已停用",
+    },
     selectAllTags: "全選",
     invertTags: "反選",
     clearTagFilter: "清空",

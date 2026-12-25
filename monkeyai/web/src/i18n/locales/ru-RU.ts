@@ -917,6 +917,12 @@ export const ruRU = {
 
   resources: {
     tagFilter: "Фильтр по тегам",
+    statusFilter: {
+      label: "Статус активации",
+      all: "Все статусы",
+      enabled: "Включено",
+      disabled: "Отключено",
+    },
     selectAllTags: "Все",
     invertTags: "Инверсия",
     clearTagFilter: "Сбросить",

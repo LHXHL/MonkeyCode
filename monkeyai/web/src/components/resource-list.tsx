@@ -13,6 +13,13 @@ import { PageSizeSelect } from "@/components/page-size-select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
@@ -48,6 +55,11 @@ export function ResourceList({
   const tagFilterId = useId()
   const [filterOpen, setFilterOpen] = useState(false)
   const busy = page.pending || pending
+  const statuses = [
+    { value: "all", label: t("resources.statusFilter.all") },
+    { value: "enabled", label: t("resources.statusFilter.enabled") },
+    { value: "disabled", label: t("resources.statusFilter.disabled") },
+  ] as const
   const placeholder = searchPlaceholder ?? t("resources.ruleSearchPlaceholder")
   return (
     <>
@@ -65,9 +77,9 @@ export function ResourceList({
               {userLabel}
             </TabsTrigger>
           </TabsList>
-          <div className="order-2 flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto">
+          <div className="order-2 grid min-w-0 basis-full grid-cols-2 items-center gap-2 sm:order-none sm:flex sm:basis-auto">
             <form
-              className={cn("min-w-0 flex-1 sm:w-56 sm:flex-none", searchClassName)}
+              className={cn("col-span-2 min-w-0 sm:w-36 sm:flex-none", searchClassName)}
               onSubmit={page.handleSearch}
             >
               <Input
@@ -79,7 +91,7 @@ export function ResourceList({
                 disabled={busy}
               />
             </form>
-            <div className="w-36 max-w-[48%] shrink-0 sm:max-w-none">
+            <div className="min-w-0 shrink-0 sm:w-36">
               <SkillTagSelect
                 id={tagFilterId}
                 filterMode
@@ -87,11 +99,33 @@ export function ResourceList({
                 open={filterOpen}
                 options={tags}
                 placeholder={t("resources.tagFilter")}
-                value={page.tagIds}
+                value={page.filters.tagIds}
                 onOpenChange={setFilterOpen}
-                onValueChange={page.setTagIds}
+                onValueChange={(tagIds) => page.setFilters({ tagIds })}
               />
             </div>
+            <Select
+              items={statuses}
+              disabled={busy}
+              value={page.filters.status}
+              onValueChange={(status) => {
+                if (status && status !== page.filters.status) page.setFilters({ status })
+              }}
+            >
+              <SelectTrigger
+                aria-label={t("resources.statusFilter.label")}
+                className="w-full min-w-0 sm:w-auto sm:min-w-28"
+              >
+                <SelectValue className="truncate" />
+              </SelectTrigger>
+              <SelectContent>
+                {statuses.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           {(page.type === "system" || showUserActions) && actions}
         </div>
@@ -101,7 +135,7 @@ export function ResourceList({
           className="min-h-0 overflow-hidden"
         >
           <ScrollArea
-            key={`${page.search}:${page.tagIds.join(",")}:${page.page}:${page.pageSize}`}
+            key={page.listKey}
             className="h-full"
           >
             <div className="flex flex-col gap-4 p-px">

@@ -917,6 +917,12 @@ export const jaJP = {
 
   resources: {
     tagFilter: "タグで絞り込む",
+    statusFilter: {
+      label: "有効・無効で絞り込む",
+      all: "すべての状態",
+      enabled: "有効",
+      disabled: "無効",
+    },
     selectAllTags: "全選択",
     invertTags: "選択を反転",
     clearTagFilter: "クリア",

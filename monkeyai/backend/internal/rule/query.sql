@@ -47,6 +47,7 @@ WHERE
     deleted_at IS NULL
     AND (sqlc.arg(filter)::jsonb ->> 'ownership' = ''
         OR t.ownership_type = sqlc.arg(filter)::jsonb ->> 'ownership')
+    AND (sqlc.arg(filter)::jsonb ->> 'enabled' IS NULL OR t.enabled = (sqlc.arg(filter)::jsonb ->> 'enabled')::boolean)
     AND (sqlc.arg(filter)::jsonb ->> 'tag_ids' IS NULL OR EXISTS (
         SELECT 1 FROM resource_tags rt JOIN tags tag ON tag.id = rt.tag_id
         WHERE rt.resource_type = 'rule' AND rt.resource_id = t.id

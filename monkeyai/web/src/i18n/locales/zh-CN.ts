@@ -985,6 +985,12 @@ export const zhCN = {
 
   resources: {
     tagFilter: "按标签筛选",
+    statusFilter: {
+      label: "启用状态",
+      all: "全部状态",
+      enabled: "已启用",
+      disabled: "已禁用",
+    },
     selectAllTags: "全选",
     invertTags: "反选",
     clearTagFilter: "清空",

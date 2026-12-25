@@ -8,6 +8,11 @@ import { requestErrorToast } from "@/lib/request-error-toast"
 import { base, type ResourceRow } from "@/lib/resources"
 
 export type ResourceType = ResourceRow["ownership_type"]
+type ResourceFilters = {
+  tagIds: string[]
+  status: "all" | "enabled" | "disabled"
+}
+const initialFilters: ResourceFilters = { tagIds: [], status: "all" }
 export const RESOURCE_PAGE_SIZE = 50
 
 type ResourcePage<T> = {
@@ -29,7 +34,7 @@ export function useResourcePage<T = ResourceRow>(
   search: string,
   itemsKey: "items" | "models" = "items",
   pageSize = RESOURCE_PAGE_SIZE,
-  tagIds: readonly string[] = []
+  filters: ResourceFilters = initialFilters
 ) {
   const { t } = useTranslation()
   const { showToast } = useAppToast()
@@ -43,7 +48,10 @@ export function useResourcePage<T = ResourceRow>(
   })
   if (cursor) query.set("cursor", cursor)
   if (search) query.set("q", search)
-  if (tagIds.length > 0) query.set("tag_ids", tagIds.join(","))
+  if (filters.tagIds.length > 0) query.set("tag_ids", filters.tagIds.join(","))
+  if (filters.status !== "all") {
+    query.set("enabled", String(filters.status === "enabled"))
+  }
   const path = `${base}${endpoint}?${query}`
   const key = `${path}:${revision}`
   const current = result?.key === key ? result : undefined
@@ -113,7 +121,7 @@ export function useResourceList<T = ResourceRow>(
   const [pageSize, setPageSize] = useState(RESOURCE_PAGE_SIZE)
   const [searchDraft, setSearchDraft] = useState("")
   const [search, setSearch] = useState("")
-  const [tagIds, setTagIds] = useState<string[]>([])
+  const [filters, setFilters] = useState(initialFilters)
   const [cursors, setCursors] = useState<Record<ResourceType, string[]>>({
     system: [""],
     user: [""],
@@ -126,7 +134,7 @@ export function useResourceList<T = ResourceRow>(
     search,
     itemsKey,
     pageSize,
-    tagIds
+    filters
   )
   const previousPage = (ownership: ResourceType = type) => {
     setCursors((current) => ({
@@ -160,10 +168,11 @@ export function useResourceList<T = ResourceRow>(
     },
     type,
     setType,
-    tagIds,
-    setTagIds: (ids: string[]) => {
+    filters,
+    listKey: JSON.stringify([type, search, filters, pageCursors.length, pageSize]),
+    setFilters: (changes: Partial<ResourceFilters>) => {
       if (remote.pending) return
-      setTagIds(ids)
+      setFilters((current) => ({ ...current, ...changes }))
       setCursors({ system: [""], user: [""] })
     },
     searchDraft,

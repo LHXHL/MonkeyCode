@@ -2,8 +2,21 @@ package resource
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 )
+
+// 未指定时不限制状态，不能把显式的 false 当作未指定。
+func QueryEnabled(query url.Values) (enabled *bool, valid bool) {
+	values, present := query["enabled"]
+	if !present {
+		return nil, true
+	}
+	if len(values) != 1 || (values[0] != "true" && values[0] != "false") {
+		return nil, false
+	}
+	return new(values[0] == "true"), true
+}
 
 type CatalogFilter struct {
 	Query string

@@ -916,6 +916,12 @@ export const ar = {
 
   resources: {
     tagFilter: "تصفية حسب الوسم",
+    statusFilter: {
+      label: "حالة التفعيل",
+      all: "كل الحالات",
+      enabled: "مفعّل",
+      disabled: "معطّل",
+    },
     selectAllTags: "تحديد الكل",
     invertTags: "عكس التحديد",
     clearTagFilter: "مسح",

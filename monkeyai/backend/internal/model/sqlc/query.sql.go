@@ -622,6 +622,7 @@ FROM models
 WHERE deleted_at IS NULL AND kind <> 'embedding'
     AND ($1::jsonb ->> 'ownership' = ''
         OR ownership_type = $1::jsonb ->> 'ownership')
+    AND ($1::jsonb ->> 'enabled' IS NULL OR models.enabled = ($1::jsonb ->> 'enabled')::boolean)
     AND ($1::jsonb ->> 'tag_ids' IS NULL OR EXISTS (
         SELECT 1 FROM resource_tags rt JOIN tags tag ON tag.id = rt.tag_id
         WHERE rt.resource_type = 'model' AND rt.resource_id = models.id

@@ -918,6 +918,12 @@ export const deDE = {
 
   resources: {
     tagFilter: "Nach Tag filtern",
+    statusFilter: {
+      label: "Aktivierungsstatus",
+      all: "Alle Status",
+      enabled: "Aktiviert",
+      disabled: "Deaktiviert",
+    },
     selectAllTags: "Alle",
     invertTags: "Umkehren",
     clearTagFilter: "Löschen",

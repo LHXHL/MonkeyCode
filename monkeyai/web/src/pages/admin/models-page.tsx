@@ -1323,9 +1323,9 @@ export function ModelsPage() {
       <ResourceList
         page={{
           ...remote,
-          setTagIds: (ids) => {
+          setFilters: (filters) => {
             exitSelection()
-            remote.setTagIds(ids)
+            remote.setFilters(filters)
           },
         }}
         pending={saving || batchPending}

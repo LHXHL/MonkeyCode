@@ -135,6 +135,15 @@ func TestResourceSearchAndPagination(t *testing.T) {
 			t.Fatalf("标签筛选末页错误: %+v", second)
 		}
 		query.Del("cursor")
+		exec(`UPDATE skills SET enabled=false WHERE id=$1`, id(4))
+		for state, want := range map[string]string{"true": id(6), "false": id(4)} {
+			query.Set("enabled", state)
+			out := get(t, query)
+			if len(out.Items) != 1 || out.Items[0].String("id") != want || out.NextCursor != "" {
+				t.Fatalf("启用状态 %s 未在分页前与标签和关键词组合筛选: %+v", state, out)
+			}
+		}
+		query.Del("enabled")
 		query.Set("ownership_type", "user")
 		user := get(t, query)
 		if len(user.Items) != 1 || user.Items[0].String("id") != id(201) || user.NextCursor != "" {

@@ -831,8 +831,9 @@ func (c *CRUD) delete(ctx context.Context, actor, id, match string, personal boo
 func (c *CRUD) Register(r chi.Router) {
 	path := c.Def.Path
 	r.Get(path, func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
 		limit := 200
-		if raw := r.URL.Query().Get("limit"); raw != "" {
+		if raw := query.Get("limit"); raw != "" {
 			n, err := strconv.Atoi(raw)
 			if err != nil || n < 1 || n > 500 {
 				if err != nil {
@@ -843,14 +844,19 @@ func (c *CRUD) Register(r chi.Router) {
 			}
 			limit = n
 		}
-		ownership := r.URL.Query().Get("ownership_type")
+		ownership := query.Get("ownership_type")
 		if ownership != "" && ownership != "system" && ownership != "user" {
 			Fail(r.Context(), w, Invalid("所有权类型无效"))
 			return
 		}
+		enabled, valid := QueryEnabled(query)
+		if !valid {
+			Fail(r.Context(), w, Invalid("enabled 必须为布尔值"))
+			return
+		}
 		filter, err := json.Marshal(Object{
-			"ownership": ownership, "search": r.URL.Query().Get("q"), "tag_ids": QueryTagIDs(r),
-			"cursor": r.URL.Query().Get("cursor"), "limit": limit + 1,
+			"ownership": ownership, "search": query.Get("q"), "tag_ids": QueryTagIDs(r),
+			"enabled": enabled, "cursor": query.Get("cursor"), "limit": limit + 1,
 		})
 		if err != nil {
 			Fail(r.Context(), w, err)

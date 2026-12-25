@@ -180,11 +180,19 @@ func TestModelSearchAndPagination(t *testing.T) {
 	if len(filtered.Items) != 1 || filtered.Items[0].String("id") != id(201) || filtered.NextCursor != "" {
 		t.Fatalf("仅传标签也应使用筛选查询: %+v", filtered)
 	}
+	exec(`UPDATE models SET enabled=false WHERE id=$1`, id(201))
+	disabled := get(t, url.Values{"enabled": {"false"}})
+	if len(disabled.Items) != 1 || disabled.Items[0].String("id") != id(201) || disabled.NextCursor != "" {
+		t.Fatalf("仅传 enabled=false 应只返回禁用模型: %+v", disabled)
+	}
+	if out := get(t, url.Values{"enabled": {"true"}, "tag_ids": {tag}}); len(out.Items) != 0 {
+		t.Fatalf("启用状态与标签应同时匹配: %+v", out)
+	}
 	unpaged := get(t, url.Values{"ownership_type": {"system"}})
 	if len(unpaged.Items) != len(allSystemIDs) || unpaged.NextCursor != "" {
 		t.Fatalf("未分页调用应保留完整列表: %+v", unpaged)
 	}
-	for _, query := range []string{"limit=0", "limit=501", "limit=bad", "ownership_type=invalid&limit=48"} {
+	for _, query := range []string{"limit=0", "limit=501", "limit=bad", "ownership_type=invalid&limit=48", "enabled=invalid"} {
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, httptest.NewRequest("GET", "/models?"+query, nil))
 		if response.Code != 400 {

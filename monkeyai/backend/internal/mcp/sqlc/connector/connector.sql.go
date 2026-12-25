@@ -141,6 +141,7 @@ WHERE
     deleted_at IS NULL
     AND ($1::jsonb ->> 'ownership' = ''
         OR t.ownership_type = $1::jsonb ->> 'ownership')
+    AND ($1::jsonb ->> 'enabled' IS NULL OR t.enabled = ($1::jsonb ->> 'enabled')::boolean)
     AND ($1::jsonb ->> 'tag_ids' IS NULL OR EXISTS (
         SELECT 1 FROM resource_tags rt JOIN tags tag ON tag.id = rt.tag_id
         WHERE rt.resource_type = 'connector' AND rt.resource_id = t.id

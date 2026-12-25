@@ -203,7 +203,6 @@ export function SkillsPage() {
     completed: 0,
     total: 0,
   })
-  const selectionKey = `${remote.type}:${remote.search}:${remote.tagIds.join(",")}:${remote.page}:${remote.pageSize}`
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingSkill, setEditingSkill] = useState<AgentSkill | null>(null)
   const [skillPendingDeletion, setSkillPendingDeletion] =
@@ -474,9 +473,9 @@ export function SkillsPage() {
       <ResourceList
         page={{
           ...remote,
-          setTagIds: (ids) => {
+          setFilters: (filters) => {
             exitSelection()
-            remote.setTagIds(ids)
+            remote.setFilters(filters)
           },
           setType: (type) => {
             exitSelection()
@@ -511,7 +510,7 @@ export function SkillsPage() {
         actions={
           <div className="ms-auto flex shrink-0 items-center gap-2">
             <SkillBatchActions
-              key={selectionKey}
+              key={remote.listKey}
               selecting={selecting}
               selectedCount={selectedRows.length}
               onScanClose={remote.reload}

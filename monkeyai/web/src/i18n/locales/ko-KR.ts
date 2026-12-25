@@ -916,6 +916,12 @@ export const koKR = {
 
   resources: {
     tagFilter: "태그로 필터링",
+    statusFilter: {
+      label: "활성화 상태",
+      all: "모든 상태",
+      enabled: "활성화됨",
+      disabled: "비활성화됨",
+    },
     selectAllTags: "전체 선택",
     invertTags: "선택 반전",
     clearTagFilter: "초기화",

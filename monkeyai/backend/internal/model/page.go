@@ -17,6 +17,7 @@ type ListFilter struct {
 	Ownership string   `json:"ownership"`
 	Search    string   `json:"search"`
 	TagIDs    []string `json:"tag_ids,omitempty"`
+	Enabled   *bool    `json:"enabled,omitempty"`
 	Cursor    string   `json:"cursor"`
 	Limit     int      `json:"limit"`
 }
@@ -74,8 +75,13 @@ func (s *Service) listModels(w http.ResponseWriter, r *http.Request) {
 	var items []Model
 	var next string
 	var err error
+	enabled, valid := resource.QueryEnabled(query)
+	if !valid {
+		modelError(r.Context(), w, http.StatusBadRequest, "enabled 必须是布尔值")
+		return
+	}
 	tagIDs := resource.QueryTagIDs(r)
-	if query.Has("limit") || query.Has("cursor") || query.Has("q") || len(tagIDs) > 0 {
+	if query.Has("limit") || query.Has("cursor") || query.Has("q") || len(tagIDs) > 0 || enabled != nil {
 		limit := 200
 		if raw := query.Get("limit"); raw != "" {
 			limit, err = strconv.Atoi(raw)
@@ -88,7 +94,7 @@ func (s *Service) listModels(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		items, next, err = s.Page(r.Context(), ListFilter{
-			Ownership: ownership, Search: query.Get("q"), TagIDs: tagIDs,
+			Ownership: ownership, Search: query.Get("q"), TagIDs: tagIDs, Enabled: enabled,
 			Cursor: query.Get("cursor"), Limit: limit,
 		})
 	} else {
