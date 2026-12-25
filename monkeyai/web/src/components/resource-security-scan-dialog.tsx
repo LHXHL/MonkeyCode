@@ -31,6 +31,7 @@ import {
 } from "@/lib/resource-security-scan"
 import { cn } from "@/lib/utils"
 import { base, localized } from "@/lib/resources"
+import { storedVerdict } from "@/lib/scan-verdict"
 
 function ResourceCreator({ user }: { user: ResourceDetail["user"] }) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
@@ -102,8 +103,9 @@ export function ResourceSecurityScanDialog({
       .then((loaded) => {
         if (controller.signal.aborted) return
         setDetail(loaded?.prompt?.trim() ? loaded : "failed")
-        if (loaded?.resource.audit_safe != null) {
-          setScanState(loaded.resource.audit_safe ? "safe" : "risky")
+        const verdict = loaded && storedVerdict(loaded.resource)
+        if (loaded && verdict) {
+          setScanState(verdict)
           setReason(loaded.resource.audit_reason ?? "")
         }
       })
@@ -145,7 +147,7 @@ export function ResourceSecurityScanDialog({
       const result = await auditPrompt(input, controller.signal, i18n.language)
       if (!controller.signal.aborted) {
         setScanState(result.outcome)
-        setReason(result.outcome === "risky" ? result.reason : "")
+        setReason(result.outcome === "safe" ? "" : result.reason)
       }
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -246,7 +248,9 @@ export function ResourceSecurityScanDialog({
               "rounded-lg p-4 shadow-xs ring-1 ring-foreground/10",
               scanState === "safe" &&
                 "bg-success/[0.03] ring-success/20 dark:bg-success/5",
-              scanState === "risky" &&
+              scanState === "suspicious" &&
+                "bg-warning/[0.03] ring-warning/20 dark:bg-warning/5",
+              scanState === "malicious" &&
                 "bg-destructive/[0.03] ring-destructive/20 dark:bg-destructive/5",
               scanState === "failed" && "ring-foreground/5"
             )}
@@ -296,13 +300,7 @@ export function ResourceSecurityScanDialog({
                   <p className={cn("font-medium", result.color)}>
                     {label(result.title)}
                   </p>
-                  <p
-                    className={
-                      scanState === "risky"
-                        ? "mt-1 text-sm text-destructive"
-                        : "mt-1 text-sm"
-                    }
-                  >
+                  <p className="wrap-anywhere mt-1 text-sm">
                     {scanState === "safe"
                       ? resourceLabel("safeDescription")
                       : reason}

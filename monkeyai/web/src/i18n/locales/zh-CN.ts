@@ -984,7 +984,6 @@ export const zhCN = {
   },
 
   resources: {
-    scanRiskDetected: "有安全风险",
     batchScan: {
       title: "批量安全扫描",
       selection: "已选 {{count}} 项，选择一个模型逐项扫描。",
@@ -2393,7 +2392,7 @@ export const zhCN = {
         action: "安全扫描",
         title: "安全扫描",
         description:
-          "检查该技能是否存在提示词注入、危险指令或敏感信息风险。",
+          "仅扫描 SKILL.md 正文中的指令，不检查脚本和附件。",
         infoTitle: "技能信息",
         model: "扫描模型",
         modelPlaceholder: "选择系统大语言模型",
@@ -2410,10 +2409,11 @@ export const zhCN = {
           "开始扫描后，这里会显示风险等级和扫描结果。",
         start: "开始扫描",
         scanning: "正在扫描",
-        scanningHint: "正在分析技能内容和权限，请稍候。",
+        scanningHint: "正在分析技能正文，请稍候。",
         rescan: "重新扫描",
-        completed: "扫描完成",
-        completedWithRisk: "扫描完成 - 有风险",
+        safe: "安全",
+        suspicious: "可疑",
+        malicious: "恶意",
         safeDescription: "未发现安全风险",
         failed: "扫描失败",
       },

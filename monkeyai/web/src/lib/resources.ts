@@ -3,6 +3,7 @@ import { LocalizedMessage } from "@/components/localized-message"
 import { LocalizedError, uiError } from "@/lib/ui-message"
 import { useAppToast } from "@/components/animated-toast-provider"
 import { api } from "@/lib/api"
+import type { AuditVerdict } from "@/lib/scan-verdict"
 import { requestErrorToast } from "@/lib/request-error-toast"
 import type {
   AuthorizationSelection,
@@ -31,6 +32,7 @@ export type Credential = {
   last_error: string | null
 }
 export type ResourceRow = {
+  audit_verdict?: AuditVerdict | null
   audit_safe?: boolean | null
   audit_reason?: string | null
   id: string

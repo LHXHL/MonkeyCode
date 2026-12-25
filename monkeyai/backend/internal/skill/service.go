@@ -185,16 +185,16 @@ func (s *Service) tags(ctx context.Context, tx pgx.Tx, in resource.Object) error
 }
 
 // AuditPrompt reads the same verified manifest body as the administrator's detail view.
-func (s *Service) AuditPrompt(ctx context.Context, id string) (string, error) {
+func (s *Service) AuditPrompt(ctx context.Context, id string) (string, int64, error) {
 	o, err := resource.DecodeObject(sqlc.New(s.store.Pool).GetSkill(ctx, id))
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	p, err := s.read(ctx, o)
 	if err != nil {
-		return "", (&resource.Error{Status: 502, Code: "audit_source_unavailable", Message: "无法读取技能正文，请重试"}).WithCause(err)
+		return "", 0, (&resource.Error{Status: 502, Code: "audit_source_unavailable", Message: "无法读取技能正文，请重试"}).WithCause(err)
 	}
-	return p.Content, nil
+	return p.Content, o.Int("revision"), nil
 }
 
 func (s *Service) RegisterAdmin(r chi.Router) {

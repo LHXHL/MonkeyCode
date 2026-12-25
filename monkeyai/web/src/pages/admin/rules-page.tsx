@@ -26,6 +26,7 @@ import { ResourceCardMenuButton } from "@/components/resource-card-menu-button"
 import { ResourceEditorFooter } from "@/components/resource-editor-footer"
 import { ResourceSecurityScanDialog } from "@/components/resource-security-scan-dialog"
 import { ResourceScanBadge } from "@/components/resource-scan-badge"
+import { storedVerdict } from "@/lib/scan-verdict"
 import type { RuleType } from "@/hooks/use-rule-page"
 import { useState, type FormEvent } from "react"
 import {
@@ -88,7 +89,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { AuthorizationSelection } from "@/lib/authorization-groups"
 
 type AgentRule = {
-  auditSafe?: boolean | null
+  auditVerdict: ResourceRow["audit_verdict"]
   origin?: ResourceRow["origin"]
   publisher?: string
   retired?: boolean
@@ -110,7 +111,7 @@ function toRule(row: ResourceRow, language: string): AgentRule {
   const text = localized(row, language)
   return {
     id: row.id,
-    auditSafe: row.audit_safe,
+    auditVerdict: storedVerdict(row),
     origin: row.origin,
     publisher: row.publisher,
     retired: row.retired,
@@ -633,7 +634,7 @@ export function RulesPage() {
                             rule.type === "user" ? rule.creator : undefined
                           }
                         />
-                        <ResourceScanBadge safe={rule.auditSafe} />
+                        <ResourceScanBadge verdict={rule.auditVerdict} />
                         {rule.origin === "package" && (
                           <ResourcePackageBadge kind="rule" />
                         )}

@@ -18,12 +18,14 @@ import {
   auditErrorMessage,
   resultViews,
   type ScanResourceType,
-  type AuditResult,
+  type ScanOutcome,
 } from "@/lib/resource-security-scan"
+import type { AuditResult } from "@/lib/scan-verdict"
 import { cn } from "@/lib/utils"
 
 export type ScanTarget = { id: string; name: string }
 type ItemResult = AuditResult | { outcome: "failed"; reason: string }
+const outcomes: ScanOutcome[] = ["safe", "suspicious", "malicious", "failed"]
 
 export function BatchSecurityScanDialog({
   type,
@@ -133,20 +135,27 @@ export function BatchSecurityScanDialog({
           >
             {progress}
           </p>
+          {results.length > 0 && results.length === targets.length && (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium tabular-nums">
+              {outcomes.map((outcome) => (
+                <li key={outcome} className={resultViews[outcome].color}>
+                  {scanLabel(resultViews[outcome].title)}{" "}
+                  {results.filter((item) => item.outcome === outcome).length}
+                </li>
+              ))}
+            </ul>
+          )}
           <ul className="max-h-[40vh] divide-y overflow-y-auto rounded-lg border">
             {targets.map((target, i) => {
               const entry = results[i]
               const result = entry?.outcome
               const view = result ? resultViews[result] : null
               const active = running && i === results.length
-              const title =
-                result === "safe"
-                  ? resourceLabel("safeDescription")
-                  : view
-                    ? scanLabel(view.title)
-                    : active
-                      ? scanLabel("scanning")
-                      : t("resources.batchScan.queued")
+              const title = view
+                ? scanLabel(view.title)
+                : active
+                  ? scanLabel("scanning")
+                  : t("resources.batchScan.queued")
               const reason =
                 entry && entry.outcome !== "safe" ? entry.reason : null
               return (
@@ -182,13 +191,7 @@ export function BatchSecurityScanDialog({
                     </span>
                   </div>
                   {reason && (
-                    <p
-                      className={
-                        result === "risky"
-                          ? "text-destructive"
-                          : "text-muted-foreground"
-                      }
-                    >
+                    <p className="wrap-anywhere text-muted-foreground">
                       {reason}
                     </p>
                   )}

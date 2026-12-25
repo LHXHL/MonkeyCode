@@ -1,7 +1,7 @@
 {
   "audit_invalid_request": {"zh-CN":"请提供模型 ID、非空正文，以及一个规则或技能 ID。","en-US":"Provide a model ID, a non-empty prompt, and exactly one rule or skill ID."},
   "audit_model_unavailable": {"zh-CN":"指定的模型不存在、未启用或不是可用的系统文本模型。","en-US":"The selected model is missing, disabled, or not a usable system text model."},
-  "audit_prompt_changed": {"zh-CN":"正文与当前保存的内容不一致，请重新打开扫描窗口。","en-US":"The prompt differs from the saved content. Reopen the scan dialog."},
+  "audit_prompt_changed": {"zh-CN":"资源已变化，本次扫描结果未保存。请刷新后重新扫描。","en-US":"The resource changed. No result was saved. Refresh and scan again."},
   "audit_invalid_result": {"zh-CN":"模型未返回有效的安全结论或风险原因，请重试。","en-US":"The model did not return a valid verdict or risk explanation. Try again."},
   "audit_source_unavailable": {"zh-CN":"无法读取技能正文，请重试。","en-US":"Could not read the skill prompt. Try again."},
   "audit_timeout": {"zh-CN":"审计模型响应超时，请重试。","en-US":"The audit model timed out. Try again."},

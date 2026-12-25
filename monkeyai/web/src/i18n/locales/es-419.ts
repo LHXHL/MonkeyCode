@@ -916,7 +916,6 @@ export const es419 = {
   },
 
   resources: {
-    scanRiskDetected: "Se detectó un riesgo de seguridad",
     batchScan: {
       title: "Análisis de seguridad por lotes",
       selection: "Elementos seleccionados: {{count}}. Elige un modelo para analizarlos uno por uno.",
@@ -2390,7 +2389,7 @@ export const es419 = {
         action: "Análisis de seguridad",
         title: "Análisis de seguridad",
         description:
-          "Comprueba riesgos de inyección de prompts, instrucciones peligrosas e información sensible.",
+          "Solo se analiza el cuerpo de SKILL.md, no los scripts ni los archivos adjuntos.",
         infoTitle: "Información de la habilidad",
         model: "Modelo de análisis",
         modelPlaceholder: "Seleccionar un LLM del sistema",
@@ -2407,11 +2406,11 @@ export const es419 = {
           "Inicia un análisis para ver aquí el nivel de riesgo y los resultados.",
         start: "Iniciar análisis",
         scanning: "Analizando…",
-        scanningHint:
-          "Se están analizando el contenido y los permisos de la habilidad. Espera un momento.",
+        scanningHint: "Analizando el texto de la habilidad.",
         rescan: "Volver a analizar",
-        completed: "Análisis completado",
-        completedWithRisk: "Análisis completado: riesgo detectado",
+        safe: "Seguro",
+        suspicious: "Sospechoso",
+        malicious: "Malicioso",
         safeDescription: "No se detectaron riesgos de seguridad.",
         failed: "Error en el análisis",
       },

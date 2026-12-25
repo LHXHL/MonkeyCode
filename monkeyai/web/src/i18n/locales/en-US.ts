@@ -1004,7 +1004,6 @@ export const enUS = {
   },
 
   resources: {
-    scanRiskDetected: "Security risk found",
     batchScan: {
       title: "Batch security scan",
       selection: "Selected items: {{count}}. Choose a model to scan them one at a time.",
@@ -2503,7 +2502,7 @@ export const enUS = {
         action: "Security scan",
         title: "Security scan",
         description:
-          "Check the skill for prompt injection, dangerous instructions, and sensitive information risks.",
+          "Scans only the instructions in the body of SKILL.md, not scripts or attachments.",
         infoTitle: "Skill information",
         model: "Scan model",
         modelPlaceholder: "Select a system LLM",
@@ -2520,11 +2519,11 @@ export const enUS = {
           "Run a scan to see the risk level and results here.",
         start: "Start scan",
         scanning: "Scanning…",
-        scanningHint:
-          "Analyzing the skill content and permissions. Please wait.",
+        scanningHint: "Analyzing the skill prompt. Please wait.",
         rescan: "Scan again",
-        completed: "Scan complete",
-        completedWithRisk: "Scan complete - risk detected",
+        safe: "Safe",
+        suspicious: "Suspicious",
+        malicious: "Malicious",
         safeDescription: "No security risks found.",
         failed: "Scan failed",
       },

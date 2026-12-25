@@ -2383,3 +2383,14 @@ ALTER TABLE resource_import_uploads ADD COLUMN chunk_size bigint NOT NULL DEFAUL
 
 ALTER TABLE resource_import_chunks DROP CONSTRAINT resource_import_chunks_size_check,
     ADD CHECK (size BETWEEN 1 AND 268435456);
+
+ALTER TABLE client_distribution ALTER COLUMN mode SET DEFAULT 'online';
+
+ALTER TABLE client_distribution ADD CONSTRAINT client_distribution_offline_requires_release
+    CHECK (mode <> 'offline' OR active IS NOT NULL);
+
+ALTER TABLE rules ADD COLUMN IF NOT EXISTS audit_verdict text
+    CHECK (audit_verdict IN ('safe', 'suspicious', 'malicious'));
+
+ALTER TABLE skills ADD COLUMN IF NOT EXISTS audit_verdict text
+    CHECK (audit_verdict IN ('safe', 'suspicious', 'malicious'));

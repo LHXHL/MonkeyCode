@@ -44,6 +44,7 @@ import { SkillImportWizard } from "@/components/skill-import-wizard"
 import { SkillBatchActions } from "@/components/skill-batch-actions"
 import { ResourceSecurityScanDialog } from "@/components/resource-security-scan-dialog"
 import { ResourceScanBadge } from "@/components/resource-scan-badge"
+import { storedVerdict } from "@/lib/scan-verdict"
 import { ResourceEditorFooter } from "@/components/resource-editor-footer"
 import { SkillTagSelect } from "@/components/skill-tag-select"
 import {
@@ -111,7 +112,7 @@ import {
 type SkillType = "system" | "user"
 
 type AgentSkill = {
-  auditSafe?: boolean | null
+  auditVerdict: ResourceRow["audit_verdict"]
   origin?: ResourceRow["origin"]
   publisher?: string
   retired?: boolean
@@ -141,7 +142,7 @@ function toSkill(row: ResourceRow, language: string): AgentSkill {
   const text = localized(row, language)
   return {
     id: row.id,
-    auditSafe: row.audit_safe,
+    auditVerdict: storedVerdict(row),
     origin: row.origin,
     publisher: row.publisher,
     retired: row.retired,
@@ -998,7 +999,7 @@ export function SkillsPage() {
                             skill.type === "user" ? skill.creator : undefined
                           }
                         />
-                        <ResourceScanBadge safe={skill.auditSafe} />
+                        <ResourceScanBadge verdict={skill.auditVerdict} />
                         {skill.origin === "package" && (
                           <ResourcePackageBadge kind="skill" />
                         )}

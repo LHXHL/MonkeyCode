@@ -916,7 +916,6 @@ export const jaJP = {
   },
 
   resources: {
-    scanRiskDetected: "セキュリティリスクがあります",
     batchScan: {
       title: "一括セキュリティスキャン",
       selection: "選択した {{count}} 件を順番にスキャンします。モデルを選択してください。",
@@ -2379,7 +2378,7 @@ export const jaJP = {
         action: "セキュリティスキャン",
         title: "セキュリティスキャン",
         description:
-          "プロンプトインジェクション、危険な指示、機密情報のリスクを確認します。",
+          "SKILL.md の本文だけをスキャンします。スクリプトや添付ファイルは対象外です。",
         infoTitle: "スキル情報",
         model: "スキャンモデル",
         modelPlaceholder: "システム LLM を選択",
@@ -2396,11 +2395,11 @@ export const jaJP = {
           "スキャンを開始すると、リスクレベルと結果がここに表示されます。",
         start: "スキャン開始",
         scanning: "スキャン中…",
-        scanningHint:
-          "スキルの内容と権限を分析しています。しばらくお待ちください。",
+        scanningHint: "スキル本文を分析しています。",
         rescan: "再スキャン",
-        completed: "スキャン完了",
-        completedWithRisk: "スキャン完了 - リスクあり",
+        safe: "安全",
+        suspicious: "不審",
+        malicious: "悪意あり",
         safeDescription: "セキュリティリスクは見つかりませんでした。",
         failed: "スキャン失敗",
       },

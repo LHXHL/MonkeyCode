@@ -1,8 +1,12 @@
 -- name: RulePrompt :one
-SELECT content FROM rules WHERE id = $1 AND deleted_at IS NULL;
+SELECT content, revision FROM rules WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: SaveRuleAudit :execrows
-UPDATE rules SET audit_safe = sqlc.arg(safe)::boolean, audit_reason = sqlc.narg(reason)::text WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
+UPDATE rules SET audit_verdict = sqlc.arg(verdict)::text,
+    audit_safe = (sqlc.arg(verdict)::text = 'safe'), audit_reason = sqlc.narg(reason)::text
+WHERE id = sqlc.arg(id) AND revision = sqlc.arg(revision) AND deleted_at IS NULL;
 
 -- name: SaveSkillAudit :execrows
-UPDATE skills SET audit_safe = sqlc.arg(safe)::boolean, audit_reason = sqlc.narg(reason)::text WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
+UPDATE skills SET audit_verdict = sqlc.arg(verdict)::text,
+    audit_safe = (sqlc.arg(verdict)::text = 'safe'), audit_reason = sqlc.narg(reason)::text
+WHERE id = sqlc.arg(id) AND revision = sqlc.arg(revision) AND deleted_at IS NULL;

@@ -915,7 +915,6 @@ export const koKR = {
   },
 
   resources: {
-    scanRiskDetected: "보안 위험이 발견되었습니다",
     batchScan: {
       title: "일괄 보안 검사",
       selection: "선택한 항목 {{count}}개를 차례로 검사할 모델을 선택하세요.",
@@ -2366,7 +2365,7 @@ export const koKR = {
         action: "보안 검사",
         title: "보안 검사",
         description:
-          "스킬의 프롬프트 인젝션, 위험한 지시, 민감 정보 위험을 확인합니다.",
+          "SKILL.md 본문만 검사합니다. 스크립트와 첨부 파일은 검사하지 않습니다.",
         infoTitle: "스킬 정보",
         model: "검사 모델",
         modelPlaceholder: "시스템 LLM 선택",
@@ -2383,11 +2382,11 @@ export const koKR = {
           "검사를 시작하면 위험 수준과 결과가 여기에 표시됩니다.",
         start: "검사 시작",
         scanning: "검사 중…",
-        scanningHint:
-          "스킬 내용과 권한을 분석하고 있습니다. 잠시만 기다려 주세요.",
+        scanningHint: "스킬 본문을 분석하고 있습니다.",
         rescan: "다시 검사",
-        completed: "검사 완료",
-        completedWithRisk: "검사 완료 - 위험 발견",
+        safe: "안전",
+        suspicious: "의심",
+        malicious: "악성",
         safeDescription: "보안 위험이 발견되지 않았습니다.",
         failed: "검사 실패",
       },

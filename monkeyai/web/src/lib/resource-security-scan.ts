@@ -1,4 +1,5 @@
 import {
+  AlertCircleIcon,
   BlockedIcon,
   SecurityCheckIcon,
   SecurityPasswordIcon,
@@ -6,6 +7,11 @@ import {
 import { api, ApiError } from "@/lib/api"
 import { LocalizedError } from "@/lib/ui-message"
 import { base, type ResourceRow } from "@/lib/resources"
+import {
+  parseAuditResult,
+  type AuditResult,
+  type AuditVerdict,
+} from "@/lib/scan-verdict"
 
 export type ScanResourceType = "skill" | "rule"
 export type ResourceDetail = Pick<
@@ -18,6 +24,7 @@ export type ResourceDetail = Pick<
   | "origin"
   | "ownership_type"
   | "revision"
+  | "audit_verdict"
   | "audit_safe"
   | "audit_reason"
 > & { file_count?: number }
@@ -51,25 +58,31 @@ export async function loadScanDetail(
     : null
 }
 
-export type ScanOutcome = "safe" | "risky" | "failed"
-export type AuditResult =
-  { outcome: "safe" } | { outcome: "risky"; reason: string }
+export type ScanOutcome = AuditVerdict | "failed"
 export type ScanState = "idle" | "scanning" | ScanOutcome
 
 export const resultViews = {
   safe: {
     icon: SecurityCheckIcon,
     color: "text-success",
-    title: "completed",
+    title: "safe",
+    badge: "successOutline",
   },
-  risky: {
+  suspicious: {
+    icon: AlertCircleIcon,
+    color: "text-warning",
+    title: "suspicious",
+    badge: "warningOutline",
+  },
+  malicious: {
     icon: BlockedIcon,
     color: "text-destructive",
-    title: "completedWithRisk",
+    title: "malicious",
+    badge: "destructive",
   },
   failed: {
     icon: SecurityPasswordIcon,
-    color: "text-warning",
+    color: "text-muted-foreground",
     title: "failed",
   },
 } as const
@@ -79,28 +92,23 @@ export async function auditPrompt(
   signal: AbortSignal,
   language: string
 ): Promise<AuditResult> {
-  const response = await api<{ safe: boolean; reason: string | null }>(
-    base + "/prompt-audits",
-    {
-      method: "POST",
-      signal,
-      headers: { "Accept-Language": language },
-      body: JSON.stringify({
-        model_id: input.modelId,
-        prompt: input.prompt,
-        [input.resourceType === "rule" ? "rule_id" : "skill_id"]:
-          input.resourceId,
-      }),
-    }
-  )
-  if (response?.safe === true && response.reason === null)
-    return { outcome: "safe" }
-  if (
-    response?.safe === false &&
-    typeof response.reason === "string" &&
-    response.reason.trim()
-  )
-    return { outcome: "risky", reason: response.reason }
+  const response = await api<{
+    verdict?: string
+    safe?: boolean
+    reason: string | null
+  }>(base + "/prompt-audits", {
+    method: "POST",
+    signal,
+    headers: { "Accept-Language": language },
+    body: JSON.stringify({
+      model_id: input.modelId,
+      prompt: input.prompt,
+      [input.resourceType === "rule" ? "rule_id" : "skill_id"]:
+        input.resourceId,
+    }),
+  })
+  const result = parseAuditResult(response)
+  if (result) return result
   throw new LocalizedError("webUi.requestFailed", "请求失败，请重试")
 }
 

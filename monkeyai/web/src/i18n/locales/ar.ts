@@ -915,7 +915,6 @@ export const ar = {
   },
 
   resources: {
-    scanRiskDetected: "تم العثور على خطر أمني",
     batchScan: {
       title: "فحص أمني جماعي",
       selection: "العناصر المحددة: {{count}}. اختر نموذجًا لفحصها بالترتيب.",
@@ -2362,7 +2361,7 @@ export const ar = {
         action: "فحص الأمان",
         title: "فحص الأمان",
         description:
-          "يتحقق من مخاطر حقن التوجيهات أو التعليمات الخطرة أو المعلومات الحساسة في المهارة.",
+          "يقتصر الفحص على نص SKILL.md ولا يشمل البرامج النصية أو المرفقات.",
         infoTitle: "معلومات المهارة",
         model: "نموذج الفحص",
         modelPlaceholder: "اختر نموذج لغة كبير من النظام",
@@ -2378,10 +2377,11 @@ export const ar = {
         idleDescription: "ابدأ الفحص لعرض مستوى المخاطر والنتائج هنا.",
         start: "بدء الفحص",
         scanning: "جارٍ الفحص…",
-        scanningHint: "جارٍ تحليل محتوى المهارة وأذوناتها. يرجى الانتظار.",
+        scanningHint: "جارٍ تحليل نص المهارة.",
         rescan: "إعادة الفحص",
-        completed: "اكتمل الفحص",
-        completedWithRisk: "اكتمل الفحص - تم اكتشاف خطر",
+        safe: "آمن",
+        suspicious: "مشبوه",
+        malicious: "ضار",
         safeDescription: "لم يتم العثور على مخاطر أمنية.",
         failed: "فشل الفحص",
       },

@@ -10,28 +10,41 @@ import (
 )
 
 const rulePrompt = `-- name: RulePrompt :one
-SELECT content FROM rules WHERE id = $1 AND deleted_at IS NULL
+SELECT content, revision FROM rules WHERE id = $1 AND deleted_at IS NULL
 `
 
-func (q *Queries) RulePrompt(ctx context.Context, id string) (string, error) {
+type RulePromptRow struct {
+	Content  string
+	Revision int64
+}
+
+func (q *Queries) RulePrompt(ctx context.Context, id string) (RulePromptRow, error) {
 	row := q.db.QueryRow(ctx, rulePrompt, id)
-	var content string
-	err := row.Scan(&content)
-	return content, err
+	var i RulePromptRow
+	err := row.Scan(&i.Content, &i.Revision)
+	return i, err
 }
 
 const saveRuleAudit = `-- name: SaveRuleAudit :execrows
-UPDATE rules SET audit_safe = $1::boolean, audit_reason = $2::text WHERE id = $3 AND deleted_at IS NULL
+UPDATE rules SET audit_verdict = $1::text,
+    audit_safe = ($1::text = 'safe'), audit_reason = $2::text
+WHERE id = $3 AND revision = $4 AND deleted_at IS NULL
 `
 
 type SaveRuleAuditParams struct {
-	Safe   bool
-	Reason *string
-	ID     string
+	Verdict  string
+	Reason   *string
+	ID       string
+	Revision int64
 }
 
 func (q *Queries) SaveRuleAudit(ctx context.Context, arg SaveRuleAuditParams) (int64, error) {
-	result, err := q.db.Exec(ctx, saveRuleAudit, arg.Safe, arg.Reason, arg.ID)
+	result, err := q.db.Exec(ctx, saveRuleAudit,
+		arg.Verdict,
+		arg.Reason,
+		arg.ID,
+		arg.Revision,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -39,17 +52,25 @@ func (q *Queries) SaveRuleAudit(ctx context.Context, arg SaveRuleAuditParams) (i
 }
 
 const saveSkillAudit = `-- name: SaveSkillAudit :execrows
-UPDATE skills SET audit_safe = $1::boolean, audit_reason = $2::text WHERE id = $3 AND deleted_at IS NULL
+UPDATE skills SET audit_verdict = $1::text,
+    audit_safe = ($1::text = 'safe'), audit_reason = $2::text
+WHERE id = $3 AND revision = $4 AND deleted_at IS NULL
 `
 
 type SaveSkillAuditParams struct {
-	Safe   bool
-	Reason *string
-	ID     string
+	Verdict  string
+	Reason   *string
+	ID       string
+	Revision int64
 }
 
 func (q *Queries) SaveSkillAudit(ctx context.Context, arg SaveSkillAuditParams) (int64, error) {
-	result, err := q.db.Exec(ctx, saveSkillAudit, arg.Safe, arg.Reason, arg.ID)
+	result, err := q.db.Exec(ctx, saveSkillAudit,
+		arg.Verdict,
+		arg.Reason,
+		arg.ID,
+		arg.Revision,
+	)
 	if err != nil {
 		return 0, err
 	}

@@ -913,7 +913,6 @@ export const zhTW = {
   },
 
   resources: {
-    scanRiskDetected: "有安全風險",
     batchScan: {
       title: "批次安全掃描",
       selection: "已選 {{count}} 項，請選擇一個模型逐項掃描。",
@@ -2333,7 +2332,7 @@ export const zhTW = {
         action: "安全掃描",
         title: "安全掃描",
         description:
-          "檢查該技能是否存在提示詞注入、危險指令或敏感資訊風險。",
+          "僅掃描 SKILL.md 正文中的指令，不檢查指令碼和附件。",
         infoTitle: "技能資訊",
         model: "掃描模型",
         modelPlaceholder: "選擇系統大型語言模型",
@@ -2350,10 +2349,11 @@ export const zhTW = {
           "開始掃描後，這裡會顯示風險等級和掃描結果。",
         start: "開始掃描",
         scanning: "正在掃描…",
-        scanningHint: "正在分析技能內容和權限，請稍候。",
+        scanningHint: "正在分析技能正文，請稍候。",
         rescan: "重新掃描",
-        completed: "掃描完成",
-        completedWithRisk: "掃描完成 - 有風險",
+        safe: "安全",
+        suspicious: "可疑",
+        malicious: "惡意",
         safeDescription: "未發現安全風險",
         failed: "掃描失敗",
       },

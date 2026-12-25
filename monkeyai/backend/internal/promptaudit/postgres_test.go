@@ -37,45 +37,68 @@ func TestPostgresVerdictLifecycle(t *testing.T) {
 	exec("CREATE SCHEMA " + schema)
 	exec("SET LOCAL search_path TO " + schema)
 	exec("CREATE TABLE rules(id uuid primary key, revision bigint, name text, description text, content text, enabled boolean,deleted_at timestamptz);CREATE TABLE skills(LIKE rules INCLUDING ALL,package_sha256 text,package_s3_key text)")
-	migrate := func(direction string) {
-		b, e := os.ReadFile("../../migrations/000069_prompt_audit." + direction + ".sql")
+	migrate := func(name string) {
+		b, e := os.ReadFile("../../migrations/" + name + ".sql")
 		if e != nil {
 			t.Fatal(e)
 		}
 		exec(string(b))
 	}
-	migrate("up")
-	migrate("up")
+	migrate("000069_prompt_audit.up")
+	exec("INSERT INTO rules(id,revision,audit_safe) VALUES ('" + testID + "',1,true)")
+	exec("INSERT INTO skills(id,revision,audit_safe,audit_reason) VALUES ('" + testID + "',1,false,'旧风险')")
+	migrate("000075_prompt_audit_verdict.up")
 	db := sqlc.New(tx)
 	reason := "可能披露敏感信息"
 	for _, table := range []string{"rules", "skills"} {
-		exec("INSERT INTO " + table + "(id,revision) VALUES ('" + testID + "',1)")
-		var n int64
-		if table == "rules" {
-			n, err = db.SaveRuleAudit(ctx, sqlc.SaveRuleAuditParams{ID: testID, Reason: &reason, Safe: false})
-		} else {
-			n, err = db.SaveSkillAudit(ctx, sqlc.SaveSkillAuditParams{ID: testID, Safe: true})
-		}
-		if err != nil || n != 1 {
-			t.Fatal(n, err)
-		}
-		var safe *bool
-		var why *string
-		read := func() {
+		check := func(want, reason string) {
 			t.Helper()
-			if err := tx.QueryRow(ctx, "SELECT audit_safe,audit_reason FROM "+table).Scan(&safe, &why); err != nil {
+			var safe *bool
+			var level, why *string
+			if err := tx.QueryRow(ctx, "SELECT audit_verdict,audit_safe,audit_reason FROM "+table).Scan(&level, &safe, &why); err != nil {
 				t.Fatal(err)
 			}
+			if want == "" {
+				if level != nil || safe != nil || why != nil {
+					t.Fatalf("%s 修改后仍有旧结论", table)
+				}
+				return
+			}
+			if level == nil || *level != want || safe == nil || *safe != (want == "safe") ||
+				(reason == "" && why != nil) || (reason != "" && (why == nil || *why != reason)) {
+				t.Fatalf("%s 期望结论 %s 及相符的兼容字段和原因", table, want)
+			}
 		}
-		read()
-		if safe == nil || *safe != (table == "skills") || (table == "rules" && (why == nil || *why != reason)) {
-			t.Fatal("结论未保存")
+		if table == "rules" {
+			check("safe", "")
+		} else {
+			check("suspicious", "旧风险")
 		}
+		save := func(level string, why *string, wantRows int64) {
+			t.Helper()
+			var n int64
+			if table == "rules" {
+				n, err = db.SaveRuleAudit(ctx, sqlc.SaveRuleAuditParams{ID: testID, Revision: 1, Reason: why, Verdict: level})
+			} else {
+				n, err = db.SaveSkillAudit(ctx, sqlc.SaveSkillAuditParams{ID: testID, Revision: 1, Reason: why, Verdict: level})
+			}
+			if err != nil || n != wantRows {
+				t.Fatal(table, n, err)
+			}
+		}
+		save("suspicious", &reason, 1)
+		check("suspicious", reason)
+		save("safe", nil, 1)
+		check("safe", "")
+		save("malicious", &reason, 1)
+		migrate("000075_prompt_audit_verdict.up")
+		check("malicious", reason)
 		exec("UPDATE " + table + " SET revision=revision+1,description='修改'")
-		read()
-		if safe != nil || why != nil {
-			t.Fatal("修改后仍有旧结论")
-		}
+		check("", "")
+		save("safe", nil, 0)
+		check("", "")
 	}
-	migrate("down")
+	migrate("000075_prompt_audit_verdict.down")
+	exec("UPDATE rules SET revision=revision+1; UPDATE skills SET revision=revision+1")
+	migrate("000069_prompt_audit.down")
 }

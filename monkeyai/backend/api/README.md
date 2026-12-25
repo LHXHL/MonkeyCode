@@ -15,6 +15,14 @@ OpenAPI 源文件按调用方分为 `admin.yaml` 和 `agent.yaml`。管理后台
 - **视频模型**：先按供应商和上游型号查询 `GET /api/admin/v1/models/video-capabilities`。保存时提交 `video_config` 和 `video_pricing`；默认值按已选模式配置，费率覆盖所有开放分辨率。通用模型探测接口只接受系统文本模型。
 - **资源更新**：需要 `If-Match` 时，从资源详情的响应头取最新 `ETag` 并保留双引号；不要使用图标或技能包文件的缓存标识。遇到 412 时重新读取并核对变更。
 
+## 技能与规则安全扫描
+
+全局管理员使用 `POST /api/admin/v1/prompt-audits`，提交已启用的系统文本模型 `model_id`、保存的正文 `prompt`，以及 `skill_id` 或 `rule_id` 中的一个。技能仅发送 `SKILL.md` 正文，不扫描元数据、脚本及附件。扫描不会自动停用或删除资源。
+
+以响应的 `verdict` 为准：`safe`（安全，未见具体异常）时 `reason` 为 null；`suspicious`（可疑，需人工确认）和 `malicious`（恶意，有明确证据）均返回具体原因。三者都表示扫描成功。列表和详情通过 `audit_verdict` 返回结论，详情另含 `audit_reason`。未扫描或资源修改后为 null。扫描失败不覆盖原结论，收到 `409 audit_prompt_changed` 时重新读取并核对正文后再扫描。
+
+部署前执行迁移 `000075_prompt_audit_verdict`。旧的“有风险”按“可疑”迁移，不推断为恶意。过渡期保留接口的 `safe` 和资源的 `audit_safe` 布尔字段，仅安全为 true，可疑和恶意均为 false。
+
 ## 手机扫码配对
 
 手机首次登录可用扫码配对替代浏览器授权：桌面端使用带 `device:manage` 的 Bearer 调用 `POST /oauth/pairing`，生成 60 秒有效的二维码；手机调用 `POST /oauth/pairing/{pairingID}/join` 换取八位配对码，用户在桌面端输入后调用 `POST /oauth/pairing/{pairingID}/approve` 批准，手机再以 `grant_type=urn:monkeyai:params:oauth:grant-type:pairing_code`、`client_id=monkeyai-mobile`、`device_code` 和原始 `code_verifier` 兑换账号级 token。桌面端可通过 `GET /oauth/pairing/{pairingID}` 查询状态并展示手机信息。

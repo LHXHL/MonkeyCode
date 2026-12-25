@@ -917,7 +917,6 @@ export const deDE = {
   },
 
   resources: {
-    scanRiskDetected: "Sicherheitsrisiko erkannt",
     batchScan: {
       title: "Sammelprüfung auf Sicherheitsrisiken",
       selection: "Ausgewählte Einträge: {{count}}. Wählen Sie ein Modell für die Prüfung der Reihe nach.",
@@ -2397,7 +2396,7 @@ export const deDE = {
         action: "Sicherheitsprüfung",
         title: "Sicherheitsprüfung",
         description:
-          "Prüft das Skill auf Prompt-Injection, gefährliche Anweisungen und Risiken bei sensiblen Informationen.",
+          "Nur der Text in SKILL.md wird geprüft, nicht die Skripte oder Anhänge.",
         infoTitle: "Skill-Informationen",
         model: "Prüfmodell",
         modelPlaceholder: "System-LLM auswählen",
@@ -2414,11 +2413,11 @@ export const deDE = {
           "Starten Sie eine Prüfung, um Risikostufe und Ergebnisse hier zu sehen.",
         start: "Prüfung starten",
         scanning: "Prüfung läuft…",
-        scanningHint:
-          "Skill-Inhalt und Berechtigungen werden analysiert. Bitte warten.",
+        scanningHint: "Der Skill-Text wird analysiert.",
         rescan: "Erneut prüfen",
-        completed: "Prüfung abgeschlossen",
-        completedWithRisk: "Prüfung abgeschlossen – Risiko erkannt",
+        safe: "Sicher",
+        suspicious: "Verdächtig",
+        malicious: "Bösartig",
         safeDescription: "Keine Sicherheitsrisiken gefunden.",
         failed: "Prüfung fehlgeschlagen",
       },

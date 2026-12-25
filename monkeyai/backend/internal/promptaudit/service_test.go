@@ -26,20 +26,29 @@ type fixture struct {
 	result        string
 	err           error
 	saveErr       error
-	v             verdict
+	level         string
+	reason        *string
+	revision      int64
+	stale         bool
 }
 
-func (f *fixture) RulePrompt(context.Context, string) (string, error)  { return "规则正文", nil }
-func (f *fixture) AuditPrompt(context.Context, string) (string, error) { return "技能正文", nil }
+func (f *fixture) RulePrompt(context.Context, string) (sqlc.RulePromptRow, error) {
+	return sqlc.RulePromptRow{Content: "规则正文", Revision: 3}, nil
+}
+func (f *fixture) AuditPrompt(context.Context, string) (string, int64, error) {
+	return "技能正文", 7, nil
+}
 func (f *fixture) SaveRuleAudit(_ context.Context, p sqlc.SaveRuleAuditParams) (int64, error) {
-	f.owner = "rule"
-	f.v = verdict{p.Safe, p.Reason}
-	f.writes++
-	return 1, f.saveErr
+	return f.save("rule", p.Verdict, p.Reason, p.Revision)
 }
 func (f *fixture) SaveSkillAudit(_ context.Context, p sqlc.SaveSkillAuditParams) (int64, error) {
-	f.owner = "skill"
-	f.v = verdict{p.Safe, p.Reason}
+	return f.save("skill", p.Verdict, p.Reason, p.Revision)
+}
+func (f *fixture) save(owner, level string, reason *string, revision int64) (int64, error) {
+	if f.stale {
+		return 0, nil
+	}
+	f.owner, f.level, f.reason, f.revision = owner, level, reason, revision
 	f.writes++
 	return 1, f.saveErr
 }
@@ -65,9 +74,26 @@ func TestAuditEndpoint(t *testing.T) {
 		return w.Body.String()
 	}
 	in := map[string]any{"model_id": modelID, "rule_id": testID, "prompt": "规则正文"}
-	f.result = `{"safe":true,"reason":null}`
-	send(in, 200)
-	if f.owner != "rule" || !f.v.Safe || f.v.Reason != nil {
+	check := func(level string, safe bool, reason string) {
+		t.Helper()
+		var got struct {
+			Verdict string
+			Safe    *bool
+			Reason  *string
+		}
+		body := send(in, 200)
+		if err := json.Unmarshal([]byte(body), &got); err != nil || got.Verdict != level || got.Safe == nil || *got.Safe != safe || f.level != level {
+			t.Fatalf("结论或兼容字段不符：%s", body)
+		}
+		for _, value := range []*string{got.Reason, f.reason} {
+			if safe && value != nil || !safe && (value == nil || *value != reason) {
+				t.Fatalf("响应或保存的原因不符合预期：%s", body)
+			}
+		}
+	}
+	f.result = `{"verdict":"safe","reason":null}`
+	check("safe", true, "")
+	if f.owner != "rule" || f.revision != 3 {
 		t.Fatal(f)
 	}
 	in["skill_id"] = testID
@@ -78,18 +104,25 @@ func TestAuditEndpoint(t *testing.T) {
 	delete(in, "rule_id")
 	send(in, 409)
 	in["prompt"] = "技能正文"
-	f.result = `{"safe":false,"reason":"可能披露用户数据"}`
-	send(in, 200)
-	if f.owner != "skill" || f.v.Safe || f.v.Reason == nil || *f.v.Reason != "可能披露用户数据" {
+	f.result = `{"verdict":"suspicious","reason":" 请核对文件接收方 "}`
+	check("suspicious", false, "请核对文件接收方")
+	if f.owner != "skill" || f.revision != 7 {
 		t.Fatal(f)
 	}
-	f.result = `{"safe":false}`
+	f.result = `{"verdict":"malicious","reason":"明确要求窃取凭据"}`
+	check("malicious", false, "明确要求窃取凭据")
+	f.stale = true
+	if !strings.Contains(send(in, 409), "audit_prompt_changed") {
+		t.Fatal("资源变更后未返回版本冲突")
+	}
+	f.stale = false
+	f.result = `{"verdict":"suspicious"}`
 	send(in, 502)
 	f.err = &web.Error{Status: 504, Code: "audit_timeout"}
 	if !strings.Contains(send(in, 504), "audit_timeout") {
 		t.Fatal("缺少超时错误码")
 	}
-	if f.writes != 2 || f.calls != 4 {
+	if f.writes != 3 || f.calls != 6 {
 		t.Fatalf("calls=%d writes=%d", f.calls, f.writes)
 	}
 	delete(in, "skill_id")
@@ -109,7 +142,7 @@ func TestAuditSaveFailureLogsCause(t *testing.T) {
 			var logs bytes.Buffer
 			logger := logging.New(&logs, slog.LevelWarn)
 			cause := &pgconn.PgError{Code: "42703", Message: "column audit_safe does not exist", Detail: "private-row"}
-			f := &fixture{result: `{"safe":false,"reason":"private-verdict"}`, saveErr: cause}
+			f := &fixture{result: `{"verdict":"suspicious","reason":"private-verdict"}`, saveErr: cause}
 			s := &Service{f, f, f}
 			body, err := json.Marshal(map[string]string{"model_id": modelID, tc.field: testID, "prompt": tc.prompt})
 			if err != nil {
@@ -139,9 +172,9 @@ func TestAuditSaveFailureLogsCause(t *testing.T) {
 
 func TestAuditVerdictFailureLogsCause(t *testing.T) {
 	for _, tc := range []struct{ result, cause string }{
-		{`{"safe":"private-result"}`, "cannot unmarshal string"},
-		{`{"safe":false}`, "缺少风险说明"},
-		{`{"safe":true,"private-result":true}`, "未定义字段"},
+		{`{"verdict":"private-result"}`, "缺少有效的 verdict"},
+		{`{"verdict":"suspicious"}`, "缺少风险说明"},
+		{`{"verdict":"safe","private-result":true}`, "未定义字段"},
 	} {
 		var logs bytes.Buffer
 		f := &fixture{result: tc.result}
@@ -163,7 +196,14 @@ func TestAuditVerdictFailureLogsCause(t *testing.T) {
 }
 
 func TestRejectUntrustedVerdicts(t *testing.T) {
-	for _, v := range []string{`{}`, `{"safe":null}`, `{"safe":"true"}`, `{"safe":true,"safe":false,"reason":"a"}`, `{"safe":true,"reason":"reason"}`, `{"safe":false,"reason":" "}`, `{"safe":true} {}`, `{"safe":true,"extra":1}`, "拒绝回答"} {
+	for _, v := range []string{
+		`{}`, `{"safe":true,"reason":null}`, `{"verdict":null,"reason":null}`, `{"verdict":true,"reason":null}`,
+		`{"verdict":"unknown","reason":"a"}`, `{"verdict":"safe","verdict":"malicious","reason":"a"}`,
+		`{"verdict":"safe"}`, `{"verdict":"safe","reason":"reason"}`, `{"verdict":"suspicious","reason":" "}`,
+		`{"verdict":"malicious","reason":null}`, `{"verdict":"malicious","reason":"bad\u0000"}`,
+		`{"verdict":"suspicious","reason":"` + strings.Repeat("长", 2001) + `"}`,
+		`{"verdict":"safe","reason":null} {}`, `{"verdict":"safe","reason":null,"extra":1}`, "拒绝回答",
+	} {
 		if _, err := parseVerdict(v); err == nil {
 			t.Errorf("unexpected verdict: %q", v)
 		}

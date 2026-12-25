@@ -919,7 +919,6 @@ export const frFR = {
   },
 
   resources: {
-    scanRiskDetected: "Risque de sécurité détecté",
     batchScan: {
       title: "Analyse de sécurité par lot",
       selection: "Éléments sélectionnés : {{count}}. Choisissez un modèle pour les analyser un à un.",
@@ -2401,7 +2400,7 @@ export const frFR = {
         action: "Analyse de sécurité",
         title: "Analyse de sécurité",
         description:
-          "Vérifie les risques d’injection de prompt, d’instructions dangereuses ou de données sensibles.",
+          "Seul le corps de SKILL.md est analysé, pas les scripts ni les pièces jointes.",
         infoTitle: "Informations sur la compétence",
         model: "Modèle d’analyse",
         modelPlaceholder: "Sélectionner un LLM système",
@@ -2418,11 +2417,11 @@ export const frFR = {
           "Lancez une analyse pour afficher ici le niveau de risque et les résultats.",
         start: "Lancer l’analyse",
         scanning: "Analyse en cours…",
-        scanningHint:
-          "Analyse du contenu et des autorisations de la compétence. Veuillez patienter.",
+        scanningHint: "Analyse du texte de la compétence en cours.",
         rescan: "Relancer l’analyse",
-        completed: "Analyse terminée",
-        completedWithRisk: "Analyse terminée – risque détecté",
+        safe: "Sûr",
+        suspicious: "Suspect",
+        malicious: "Malveillant",
         safeDescription: "Aucun risque de sécurité détecté.",
         failed: "Échec de l’analyse",
       },
