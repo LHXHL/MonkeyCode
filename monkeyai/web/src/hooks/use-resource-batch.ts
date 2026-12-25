@@ -23,9 +23,10 @@ export function useResourceBatch(
     completed: 0,
     total: 0,
   })
-  const selectedRows = remote.items.filter(
-    (row) => row.ownership_type === "system" && selectedIds.includes(row.id)
+  const selectableRows = remote.items.filter(
+    (row) => row.ownership_type === remote.type
   )
+  const selectedRows = selectableRows.filter((row) => selectedIds.includes(row.id))
   const exit = () => {
     setSelecting(false)
     setSelectedIds([])
@@ -107,17 +108,12 @@ export function useResourceBatch(
         (!selecting && remote.items.length === 0),
       pending: remote.pending,
       progress,
-      onApply: apply,
+      onApply: remote.type === "system" ? apply : undefined,
       onEnter: () => {
         setSelectedIds([])
         setSelecting(true)
       },
-      onSelectAll: () =>
-        setSelectedIds(
-          remote.items
-            .filter((row) => row.ownership_type === "system")
-            .map((row) => row.id)
-        ),
+      onSelectAll: () => setSelectedIds(selectableRows.map((row) => row.id)),
       onClear: () => setSelectedIds([]),
       onExit: exit,
     },
@@ -156,7 +152,7 @@ export function useResourceBatch(
       },
     },
     cardProps: (id: string, name: string, ownership: "system" | "user") => {
-      const selectable = selecting && ownership === "system"
+      const selectable = selecting && ownership === remote.type
       return {
         selectable,
         selected: selectable && selectedIds.includes(id),

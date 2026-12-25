@@ -80,7 +80,7 @@ export function ResourceSecurityScanDialog({
   resourceId,
   onClose,
 }: {
-  resourceType: ScanResourceType
+  resourceType: Exclude<ScanResourceType, "expert">
   resourceId: string
   onClose: () => void
 }) {

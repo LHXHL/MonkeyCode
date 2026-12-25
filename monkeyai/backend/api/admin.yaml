@@ -4606,9 +4606,10 @@ paths:
         '500': {$ref: '#/components/responses/ResourceError500'}
   /api/admin/v1/prompt-audits:
     post:
-      summary: 审计规则或技能的提示词
+      summary: 审计规则、技能或专家的提示词
       description: |
-        仅全局管理员。请求体最多 1 MiB。正文必须与已保存的规则 content 或技能 manifest.content 完全一致。
+        仅全局管理员。请求体最多 1 MiB。正文必须与已保存的规则 content、技能 manifest.content 或专家 prompt 完全一致。
+        每次只审计一个对象，批量扫描逐项调用。专家仅扫描自身提示词，不展开关联资源。
         使用指定的已启用系统文本模型，只审计正文，不检查技能包内的脚本或附件。安全仅表示在送审文本中未发现具体异常。
         可疑表示需要核实的具体异常，恶意表示有明确的恶意指令证据。三种结论均返回 200，不自动停用资源。
         编辑资源会清空结论。保存前校验读取时的资源版本，过期结果不会写入，扫描失败不覆盖现有结论。
@@ -4624,9 +4625,11 @@ paths:
                 prompt: {type: string, minLength: 1}
                 rule_id: {type: string, format: uuid}
                 skill_id: {type: string, format: uuid}
+                expert_id: {type: string, format: uuid, description: 专家 ID；与 rule_id、skill_id 三选一。}
               oneOf:
                 - required: [rule_id]
                 - required: [skill_id]
+                - required: [expert_id]
       responses:
         '200':
           description: 审计完成，使用 verdict 区分安全、可疑和恶意。safe 仅供旧客户端兼容。
@@ -11915,6 +11918,9 @@ components:
     ExpertResource:
       type: object
       properties:
+        audit_verdict: {$ref: '#/components/schemas/StoredAuditVerdict'}
+        audit_safe: {type: [boolean, 'null'], readOnly: true, deprecated: true, description: 仅安全时为 true，可疑或恶意时为 false，未扫描时为 null。}
+        audit_reason: {type: [string, 'null'], readOnly: true, maxLength: 2000, description: 详情返回；可疑或恶意时为具体原因，否则为 null。}
         knowledge_base_ids:
           $ref: '#/components/schemas/ExpertKnowledgeIDs'
         avatar_path:

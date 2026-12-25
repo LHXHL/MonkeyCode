@@ -356,7 +356,7 @@ Paths are shown exactly as in [OpenAPI](./admin.yaml). For an operation's requir
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/admin/v1/prompt-audits` | Audit a saved rule or skill body, not scripts or attachments. Read `verdict`: `safe`, `suspicious` (review needed), or `malicious` (explicit evidence). Both non-safe results include `reason`. All three return 200. |
+| `POST` | `/api/admin/v1/prompt-audits` | Send the saved prompt with exactly one of `rule_id`, `skill_id`, or `expert_id`. The audit excludes scripts, attachments, and linked resources. Read `verdict`: `safe`, `suspicious` (review needed), or `malicious` (explicit evidence). Both non-safe results include `reason`. All three return 200. |
 | `GET` | `/api/admin/v1/rules` | List rules, with filters for ownership and search text. |
 | `POST` | `/api/admin/v1/rules` | Create a system rule. |
 | `GET` | `/api/admin/v1/rules/{id}` | Read a rule and its configuration. |
@@ -505,7 +505,7 @@ Paths are shown exactly as in [OpenAPI](./admin.yaml). For an operation's requir
 
 ## Contract and implementation notes
 
-- Rule and skill records expose `audit_verdict`, which is null before scanning and after edits. A `409 audit_prompt_changed` means the text or resource version changed; refresh before retrying. The legacy `safe` and `audit_safe` flags are false for both suspicious and malicious verdicts. Earlier risk findings migrate to suspicious, not malicious.
+- Rule, skill, and expert records expose `audit_verdict`, which is null before scanning and after edits. A `409 audit_prompt_changed` means the text or resource version changed; refresh before retrying. The legacy `safe` and `audit_safe` flags are false for both suspicious and malicious verdicts. Earlier risk findings migrate to suspicious, not malicious.
 
 - The downloadable [Admin OpenAPI document](./admin.yaml) includes its schema dependencies. Optional host modules can add or restrict features. The document is not filtered by the caller's permissions.
 - For LDAP binding, read the current directory revision and review both identities returned by lookup. Send its `member_id` as **`memberID`** and its `entry.subject` as `subject` with the same login, email and revision. Binding removes the member's local password and revokes existing access.

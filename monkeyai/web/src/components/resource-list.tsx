@@ -24,6 +24,7 @@ type Props = {
   error?: string
   pending?: boolean
   actions?: ReactNode
+  showUserActions?: boolean
   children: ReactNode
 }
 
@@ -37,6 +38,7 @@ export function ResourceList({
   error = "",
   pending = false,
   actions,
+  showUserActions = false,
   children,
 }: Props) {
   const { t } = useTranslation()
@@ -74,7 +76,7 @@ export function ResourceList({
               disabled={busy}
             />
           </form>
-          {page.type === "system" && actions}
+          {(page.type === "system" || showUserActions) && actions}
         </div>
         <TabsContent
           key={page.type}

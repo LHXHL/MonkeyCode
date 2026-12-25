@@ -76,7 +76,7 @@ export type ResourceBatchActionsProps = {
   onSelectAll: () => void
   onClear: () => void
   onExit: () => void
-  onApply: (change: ResourceBatchChange) => Promise<boolean>
+  onApply?: (change: ResourceBatchChange) => Promise<boolean>
 }
 
 function groupOptions(
@@ -124,6 +124,7 @@ export function ResourceBatchActions({
     memberIds: [],
   })
   const editing = action === "tags" || action === "authorization"
+  const scanType = kind === "connector" ? null : kind
   const actions = [
     ["enable", PlayIcon],
     ["disable", PauseIcon],
@@ -143,7 +144,7 @@ export function ResourceBatchActions({
   }
 
   const apply = async () => {
-    if (!action || pending || !selectedCount) return
+    if (!onApply || !action || pending || !selectedCount) return
     const change: ResourceBatchChange =
       action === "tags"
         ? { action, tagIds }
@@ -188,7 +189,7 @@ export function ResourceBatchActions({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              {scanTargets && (kind === "skill" || kind === "rule") && (
+              {scanTargets && scanType && (
                 <DropdownMenuItem
                   disabled={!scanTargets.length || disabled}
                   onClick={() => {
@@ -200,7 +201,7 @@ export function ResourceBatchActions({
                   {t("resources.batchScan.title")}
                 </DropdownMenuItem>
               )}
-              {actions.map(([next, icon]) => (
+              {onApply && actions.map(([next, icon]) => (
                 <DropdownMenuItem
                   key={next}
                   variant={next === "delete" ? "destructive" : undefined}
@@ -239,9 +240,9 @@ export function ResourceBatchActions({
           {text("actions")}
         </Button>
       )}
-      {scanSelection && (kind === "skill" || kind === "rule") && (
+      {scanSelection && scanType && (
         <BatchSecurityScanDialog
-          type={kind}
+          type={scanType}
           targets={scanSelection}
           onClose={() => {
             setScanSelection(null)

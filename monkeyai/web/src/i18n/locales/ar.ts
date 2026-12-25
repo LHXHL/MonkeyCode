@@ -2435,6 +2435,10 @@ export const ar = {
       avatarTooLarge: "يجب ألا يتجاوز حجم الصورة 1 MiB",
       avatarInvalid: "اختر صورة صالحة بتنسيق PNG أو JPG/JPEG أو WebP",
       personalExpert: "خبير شخصي",
+      securityScan: {
+        detailError: "تعذر تحميل تفاصيل الخبير أو قراءة تعليماته.",
+        description: "تُرسَل تعليمات الخبير فقط إلى النموذج المحدد، ولا تُفحَص الموارد المرتبطة.",
+      },
       title: "الخبراء",
       description: "أدِر خبراء المجالات وإعدادات قدراتهم.",
     },

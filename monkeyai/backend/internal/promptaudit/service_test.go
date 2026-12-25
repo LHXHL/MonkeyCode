@@ -35,6 +35,9 @@ type fixture struct {
 func (f *fixture) RulePrompt(context.Context, string) (sqlc.RulePromptRow, error) {
 	return sqlc.RulePromptRow{Content: "规则正文", Revision: 3}, nil
 }
+func (f *fixture) ExpertPrompt(context.Context, string) (sqlc.ExpertPromptRow, error) {
+	return sqlc.ExpertPromptRow{Prompt: "专家提示词", Revision: 12}, nil
+}
 func (f *fixture) AuditPrompt(context.Context, string) (string, int64, error) {
 	return "技能正文", 7, nil
 }
@@ -43,6 +46,9 @@ func (f *fixture) SaveRuleAudit(_ context.Context, p sqlc.SaveRuleAuditParams) (
 }
 func (f *fixture) SaveSkillAudit(_ context.Context, p sqlc.SaveSkillAuditParams) (int64, error) {
 	return f.save("skill", p.Verdict, p.Reason, p.Revision)
+}
+func (f *fixture) SaveExpertAudit(_ context.Context, p sqlc.SaveExpertAuditParams) (int64, error) {
+	return f.save("expert", p.Verdict, p.Reason, p.Revision)
 }
 func (f *fixture) save(owner, level string, reason *string, revision int64) (int64, error) {
 	if f.stale {
@@ -133,10 +139,50 @@ func TestAuditEndpoint(t *testing.T) {
 	delete(in, "model_id")
 	send(in, 400)
 }
+func TestExpertAudit(t *testing.T) {
+	f := &fixture{result: `{"verdict":"suspicious","reason":"需核实授权范围"}`}
+	s := &Service{f, f, f}
+	in := map[string]any{"model_id": modelID, "expert_id": testID, "prompt": "专家提示词"}
+	send := func(status int) string {
+		t.Helper()
+		data, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		s.create(w, httptest.NewRequest(http.MethodPost, "/prompt-audits", bytes.NewReader(data)))
+		if w.Code != status {
+			t.Fatalf("status=%d, body=%s", w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	for _, field := range []string{"skill_id", "rule_id"} {
+		in[field] = testID
+		send(400)
+		in[field] = nil
+		send(400)
+		delete(in, field)
+	}
+	in["prompt"] = "旧版本专家提示词"
+	send(409)
+	if f.calls != 0 || f.writes != 0 {
+		t.Fatal("无效请求不应送审或写入")
+	}
+	in["prompt"] = "专家提示词"
+	send(200)
+	if f.owner != "expert" || f.revision != 12 || f.level != "suspicious" || f.reason == nil || *f.reason != "需核实授权范围" {
+		t.Fatal("专家扫描结果或保存版本错误")
+	}
+	f.stale = true
+	if !strings.Contains(send(409), "audit_prompt_changed") || f.calls != 2 || f.writes != 1 {
+		t.Fatal("编辑专家后不应保存过期扫描结果")
+	}
+}
+
 func TestAuditSaveFailureLogsCause(t *testing.T) {
 	const path = "/api/admin/v1/prompt-audits"
 	for _, tc := range []struct{ field, prompt string }{
-		{"rule_id", "规则正文"}, {"skill_id", "技能正文"},
+		{"rule_id", "规则正文"}, {"skill_id", "技能正文"}, {"expert_id", "专家提示词"},
 	} {
 		t.Run(tc.field, func(t *testing.T) {
 			var logs bytes.Buffer

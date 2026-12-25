@@ -22,6 +22,8 @@ import { ResourceList } from "@/components/resource-list"
 import { useResourceList } from "@/hooks/use-resource-list"
 import { useResourceBatch } from "@/hooks/use-resource-batch"
 import { ResourceBatchActions } from "@/components/resource-batch-actions"
+import { ResourceScanBadge } from "@/components/resource-scan-badge"
+import { storedVerdict } from "@/lib/scan-verdict"
 import {
   GraduationCapIcon,
   Copy01Icon,
@@ -97,6 +99,7 @@ import type { AuthorizationSelection } from "@/lib/authorization-groups"
 import { cn, getCreatorInitial } from "@/lib/utils"
 
 type Expert = {
+  auditVerdict: ResourceRow["audit_verdict"]
   origin?: ResourceRow["origin"]
   publisher?: string
   retired?: boolean
@@ -122,6 +125,7 @@ type Expert = {
 
 type ExpertForm = Omit<
   Expert,
+  | "auditVerdict"
   | "id"
   | "updatedAt"
   | "enabled"
@@ -143,6 +147,7 @@ type AssociationOption = {
 function toExpert(row: ResourceRow, language: string): Expert {
   const text = localized(row, language)
   return {
+    auditVerdict: storedVerdict(row),
     id: row.id,
     origin: row.origin,
     publisher: row.publisher,
@@ -565,6 +570,7 @@ export function ExpertsPage() {
     <section className="flex h-[calc(100vh-4rem)] min-h-0 flex-none flex-col gap-4 p-4 pt-0 md:h-[calc(100vh-5rem)]">
       <ResourceList
         page={batch.page}
+        showUserActions
         error={subjects.error}
         typeLabel={t("pages.models.type")}
         systemLabel={t("resources.systemExpert")}
@@ -578,18 +584,28 @@ export function ExpertsPage() {
             <ResourceBatchActions
               key={batch.key}
               {...batch.actions}
+              scanTargets={
+                remote.type === "user"
+                  ? experts
+                      .filter((expert) => expert.ownership === "user" && batch.isSelected(expert.id))
+                      .map(({ id, name }) => ({ id, name }))
+                  : undefined
+              }
+              onScanClose={remote.reload}
               groups={subjects.groups}
               members={subjects.members}
             />
-            <Button
-              className="shrink-0"
-              type="button"
-              disabled={remote.pending}
-              onClick={openCreateDialog}
-            >
-              <HugeiconsIcon icon={PlusSignIcon} data-icon="inline-start" />
-              {t("pages.experts.createExpert")}
-            </Button>
+            {remote.type === "system" && (
+              <Button
+                className="shrink-0"
+                type="button"
+                disabled={remote.pending}
+                onClick={openCreateDialog}
+              >
+                <HugeiconsIcon icon={PlusSignIcon} data-icon="inline-start" />
+                {t("pages.experts.createExpert")}
+              </Button>
+            )}
           </div>
         }
       >
@@ -648,7 +664,7 @@ export function ExpertsPage() {
                       {expert.owner}
                     </CardDescription>
                   </div>
-                  {batch.actions.selecting && expert.ownership === "system" ? (
+                  {batch.actions.selecting && expert.ownership === remote.type ? (
                     <Checkbox
                       checked={batch.isSelected(expert.id)}
                       disabled={remote.pending}
@@ -765,6 +781,7 @@ export function ExpertsPage() {
                       {expert.origin === "package" && (
                         <ResourcePackageBadge kind="expert" />
                       )}
+                      <ResourceScanBadge verdict={expert.auditVerdict} />
                       {expert.skillIds.length > 0 && (
                         <Badge
                           variant="outline"

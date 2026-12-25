@@ -2394,3 +2394,8 @@ ALTER TABLE rules ADD COLUMN IF NOT EXISTS audit_verdict text
 
 ALTER TABLE skills ADD COLUMN IF NOT EXISTS audit_verdict text
     CHECK (audit_verdict IN ('safe', 'suspicious', 'malicious'));
+
+ALTER TABLE experts
+    ADD COLUMN IF NOT EXISTS audit_verdict text CHECK (audit_verdict IN ('safe', 'suspicious', 'malicious')),
+    ADD COLUMN IF NOT EXISTS audit_safe boolean,
+    ADD COLUMN IF NOT EXISTS audit_reason text;

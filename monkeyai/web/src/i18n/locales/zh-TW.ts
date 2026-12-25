@@ -2407,6 +2407,10 @@ export const zhTW = {
       avatarTooLarge: "頭像大小不能超過 1 MiB",
       avatarInvalid: "請選擇有效的 PNG、JPG/JPEG 或 WebP 圖片",
       personalExpert: "個人專家",
+      securityScan: {
+        detailError: "無法載入專家詳情或讀取提示詞。",
+        description: "僅將專家本身的提示詞傳送給選取的模型，不掃描關聯資源。",
+      },
       title: "專家",
       description: "管理領域專家及其專業能力設定。",
     },

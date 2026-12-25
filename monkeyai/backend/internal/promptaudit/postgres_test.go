@@ -37,6 +37,7 @@ func TestPostgresVerdictLifecycle(t *testing.T) {
 	exec("CREATE SCHEMA " + schema)
 	exec("SET LOCAL search_path TO " + schema)
 	exec("CREATE TABLE rules(id uuid primary key, revision bigint, name text, description text, content text, enabled boolean,deleted_at timestamptz);CREATE TABLE skills(LIKE rules INCLUDING ALL,package_sha256 text,package_s3_key text)")
+	exec("CREATE TABLE experts(LIKE rules INCLUDING ALL, prompt text NOT NULL)")
 	migrate := func(name string) {
 		b, e := os.ReadFile("../../migrations/" + name + ".sql")
 		if e != nil {
@@ -48,9 +49,14 @@ func TestPostgresVerdictLifecycle(t *testing.T) {
 	exec("INSERT INTO rules(id,revision,audit_safe) VALUES ('" + testID + "',1,true)")
 	exec("INSERT INTO skills(id,revision,audit_safe,audit_reason) VALUES ('" + testID + "',1,false,'旧风险')")
 	migrate("000075_prompt_audit_verdict.up")
+	exec("INSERT INTO experts(id,revision,prompt) VALUES ('" + testID + "',1,'专家提示词')")
+	migrate("000076_expert_prompt_audit.up")
 	db := sqlc.New(tx)
+	if row, e := db.ExpertPrompt(ctx, testID); e != nil || row.Revision != 1 || row.Prompt != "专家提示词" {
+		t.Fatalf("读取专家正文失败：%v", e)
+	}
 	reason := "可能披露敏感信息"
-	for _, table := range []string{"rules", "skills"} {
+	for _, table := range []string{"rules", "skills", "experts"} {
 		check := func(want, reason string) {
 			t.Helper()
 			var safe *bool
@@ -69,18 +75,24 @@ func TestPostgresVerdictLifecycle(t *testing.T) {
 				t.Fatalf("%s 期望结论 %s 及相符的兼容字段和原因", table, want)
 			}
 		}
-		if table == "rules" {
+		switch table {
+		case "rules":
 			check("safe", "")
-		} else {
+		case "skills":
 			check("suspicious", "旧风险")
+		case "experts":
+			check("", "")
 		}
 		save := func(level string, why *string, wantRows int64) {
 			t.Helper()
 			var n int64
-			if table == "rules" {
+			switch table {
+			case "rules":
 				n, err = db.SaveRuleAudit(ctx, sqlc.SaveRuleAuditParams{ID: testID, Revision: 1, Reason: why, Verdict: level})
-			} else {
+			case "skills":
 				n, err = db.SaveSkillAudit(ctx, sqlc.SaveSkillAuditParams{ID: testID, Revision: 1, Reason: why, Verdict: level})
+			case "experts":
+				n, err = db.SaveExpertAudit(ctx, sqlc.SaveExpertAuditParams{ID: testID, Revision: 1, Reason: why, Verdict: level})
 			}
 			if err != nil || n != wantRows {
 				t.Fatal(table, n, err)
@@ -92,12 +104,20 @@ func TestPostgresVerdictLifecycle(t *testing.T) {
 		check("safe", "")
 		save("malicious", &reason, 1)
 		migrate("000075_prompt_audit_verdict.up")
+		migrate("000076_expert_prompt_audit.up")
 		check("malicious", reason)
+		if table == "experts" {
+			exec("UPDATE experts SET prompt='改写提示词'")
+			check("", "")
+			save("safe", nil, 1)
+		}
 		exec("UPDATE " + table + " SET revision=revision+1,description='修改'")
 		check("", "")
 		save("safe", nil, 0)
 		check("", "")
 	}
+	migrate("000076_expert_prompt_audit.down")
+	exec("UPDATE experts SET prompt='迁移回滚'")
 	migrate("000075_prompt_audit_verdict.down")
 	exec("UPDATE rules SET revision=revision+1; UPDATE skills SET revision=revision+1")
 	migrate("000069_prompt_audit.down")

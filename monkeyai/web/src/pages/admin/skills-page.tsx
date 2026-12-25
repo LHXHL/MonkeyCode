@@ -197,7 +197,7 @@ export function SkillsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const selectedRows = remote.items.filter(
     (skill) =>
-      skill.ownership_type === "system" && selectedIds.includes(skill.id)
+      skill.ownership_type === activeSkillType && selectedIds.includes(skill.id)
   )
   const [batchProgress, setBatchProgress] = useState<SkillBatchProgress>({
     completed: 0,
@@ -497,6 +497,7 @@ export function SkillsPage() {
         }}
         error={subjects.error}
         typeLabel={t("pages.skills.type")}
+        showUserActions
         systemLabel={t("pages.skills.systemSkill")}
         userLabel={t("pages.skills.userSkill")}
         searchPlaceholder={t("resources.searchPlaceholder", {
@@ -516,7 +517,7 @@ export function SkillsPage() {
               }))}
               pending={remote.pending}
               progress={batchProgress}
-              onApply={handleBatchApply}
+              onApply={activeSkillType === "system" ? handleBatchApply : undefined}
               disabled={
                 remote.loading ||
                 remote.pending ||
@@ -531,7 +532,7 @@ export function SkillsPage() {
               onSelectAll={() =>
                 setSelectedIds(
                   skills
-                    .filter((skill) => skill.type === "system")
+                    .filter((skill) => skill.type === activeSkillType)
                     .map((skill) => skill.id)
                 )
               }
@@ -814,7 +815,7 @@ export function SkillsPage() {
       >
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {skills.map((skill) => {
-            const selectable = selecting && skill.type === "system"
+            const selectable = selecting && skill.type === activeSkillType
             const selected = selectable && selectedIds.includes(skill.id)
 
             return (

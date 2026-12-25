@@ -2440,6 +2440,10 @@ export const koKR = {
       avatarTooLarge: "아바타는 1 MiB 이하여야 합니다",
       avatarInvalid: "유효한 PNG, JPG/JPEG 또는 WebP 이미지를 선택하세요",
       personalExpert: "개인 전문가",
+      securityScan: {
+        detailError: "전문가 세부 정보 또는 프롬프트를 불러올 수 없습니다.",
+        description: "전문가의 프롬프트만 선택한 모델로 전송합니다. 연결된 리소스는 검사하지 않습니다.",
+      },
       title: "전문가",
       description: "분야별 전문가와 전문 역량 설정을 관리합니다.",
     },

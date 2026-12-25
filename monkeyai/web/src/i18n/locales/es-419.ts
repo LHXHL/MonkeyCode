@@ -2464,6 +2464,10 @@ export const es419 = {
       avatarTooLarge: "El avatar no debe superar 1 MiB",
       avatarInvalid: "Elige una imagen PNG, JPG/JPEG o WebP válida",
       personalExpert: "Experto personal",
+      securityScan: {
+        detailError: "No se pudieron cargar los detalles o las instrucciones del experto.",
+        description: "Solo se envían las instrucciones del experto al modelo seleccionado. No se analizan los recursos vinculados.",
+      },
       title: "Expertos",
       description:
         "Administra expertos por área y la configuración de sus capacidades.",

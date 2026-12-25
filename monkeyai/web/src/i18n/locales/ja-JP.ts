@@ -2453,6 +2453,10 @@ export const jaJP = {
       avatarTooLarge: "アバターは 1 MiB 以下にしてください",
       avatarInvalid: "有効な PNG、JPG/JPEG、WebP 画像を選択してください",
       personalExpert: "個人エキスパート",
+      securityScan: {
+        detailError: "エキスパートの詳細またはプロンプトを読み込めませんでした。",
+        description: "エキスパート自身のプロンプトのみを選択したモデルに送信します。関連リソースはスキャンしません。",
+      },
       title: "エキスパート",
       description: "分野別エキスパートと専門能力の設定を管理します。",
     },

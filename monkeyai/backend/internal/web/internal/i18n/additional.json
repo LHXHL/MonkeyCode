@@ -1,5 +1,5 @@
 {
-  "audit_invalid_request": {"zh-CN":"请提供模型 ID、非空正文，以及一个规则或技能 ID。","en-US":"Provide a model ID, a non-empty prompt, and exactly one rule or skill ID."},
+  "audit_invalid_request": {"zh-CN":"请提供模型 ID、非空正文，以及规则、技能或专家 ID 中的一个。","en-US":"Provide a model ID, a non-empty prompt, and exactly one rule, skill, or expert ID."},
   "audit_model_unavailable": {"zh-CN":"指定的模型不存在、未启用或不是可用的系统文本模型。","en-US":"The selected model is missing, disabled, or not a usable system text model."},
   "audit_prompt_changed": {"zh-CN":"资源已变化，本次扫描结果未保存。请刷新后重新扫描。","en-US":"The resource changed. No result was saved. Refresh and scan again."},
   "audit_invalid_result": {"zh-CN":"模型未返回有效的安全结论或风险原因，请重试。","en-US":"The model did not return a valid verdict or risk explanation. Try again."},

@@ -120,6 +120,9 @@ export function BatchSecurityScanDialog({
           <DialogTitle>{t("resources.batchScan.title")}</DialogTitle>
           <DialogDescription>
             {t("resources.batchScan.selection", { count: targets.length })}
+            {type === "expert" && (
+              <span className="block">{resourceLabel("description")}</span>
+            )}
           </DialogDescription>
         </DialogHeader>
         <ScanModelField

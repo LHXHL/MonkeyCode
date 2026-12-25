@@ -2425,6 +2425,10 @@ export const zhCN = {
       avatarTooLarge: "头像大小不能超过 1 MiB",
       avatarInvalid: "请选择有效的 PNG、JPG/JPEG 或 WebP 图片",
       personalExpert: "个人专家",
+      securityScan: {
+        detailError: "无法加载专家详情或读取提示词。",
+        description: "仅将专家自身的提示词发送给所选模型，不扫描关联资源。",
+      },
       skillCount: "{{count}} 个技能",
       connectorCount: "{{count}} 个连接器",
       ruleCount: "{{count}} 个规则",

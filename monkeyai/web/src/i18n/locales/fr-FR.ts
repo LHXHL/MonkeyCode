@@ -2475,6 +2475,10 @@ export const frFR = {
       avatarTooLarge: "L’avatar ne doit pas dépasser 1 MiB",
       avatarInvalid: "Choisissez une image PNG, JPG/JPEG ou WebP valide",
       personalExpert: "Expert personnel",
+      securityScan: {
+        detailError: "Impossible de charger les détails de l’expert ou de lire ses instructions.",
+        description: "Seules les instructions de l’expert sont transmises au modèle sélectionné. Les ressources liées ne sont pas analysées.",
+      },
       title: "Experts",
       description:
         "Gérez les experts métier et les paramètres de leurs capacités.",

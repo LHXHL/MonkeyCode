@@ -2535,6 +2535,10 @@ export const enUS = {
       avatarTooLarge: "Avatar must be no larger than 1 MiB",
       avatarInvalid: "Choose a valid PNG, JPG/JPEG or WebP image",
       personalExpert: "Personal expert",
+      securityScan: {
+        detailError: "Could not load the expert details or read the prompt.",
+        description: "Only the expert’s own prompt is sent to the selected model. Linked resources are not scanned.",
+      },
       skillCount: "{{count}} skills",
       connectorCount: "{{count}} connectors",
       ruleCount: "{{count}} rules",

@@ -2471,6 +2471,10 @@ export const deDE = {
       avatarTooLarge: "Der Avatar darf höchstens 1 MiB groß sein",
       avatarInvalid: "Wählen Sie ein gültiges PNG-, JPG/JPEG- oder WebP-Bild",
       personalExpert: "Persönlicher Experte",
+      securityScan: {
+        detailError: "Expertendetails oder Prompt konnten nicht geladen werden.",
+        description: "Nur der Prompt des Experten wird an das ausgewählte Modell gesendet. Verknüpfte Ressourcen werden nicht geprüft.",
+      },
       title: "Experten",
       description:
         "Verwalten Sie Fachexperten und deren Fähigkeitseinstellungen.",

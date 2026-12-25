@@ -9,6 +9,22 @@ import (
 	"context"
 )
 
+const expertPrompt = `-- name: ExpertPrompt :one
+SELECT prompt, revision FROM experts WHERE id = $1 AND deleted_at IS NULL
+`
+
+type ExpertPromptRow struct {
+	Prompt   string
+	Revision int64
+}
+
+func (q *Queries) ExpertPrompt(ctx context.Context, id string) (ExpertPromptRow, error) {
+	row := q.db.QueryRow(ctx, expertPrompt, id)
+	var i ExpertPromptRow
+	err := row.Scan(&i.Prompt, &i.Revision)
+	return i, err
+}
+
 const rulePrompt = `-- name: RulePrompt :one
 SELECT content, revision FROM rules WHERE id = $1 AND deleted_at IS NULL
 `
@@ -23,6 +39,32 @@ func (q *Queries) RulePrompt(ctx context.Context, id string) (RulePromptRow, err
 	var i RulePromptRow
 	err := row.Scan(&i.Content, &i.Revision)
 	return i, err
+}
+
+const saveExpertAudit = `-- name: SaveExpertAudit :execrows
+UPDATE experts SET audit_verdict = $1::text,
+    audit_safe = ($1::text = 'safe'), audit_reason = $2::text
+WHERE id = $3 AND revision = $4 AND deleted_at IS NULL
+`
+
+type SaveExpertAuditParams struct {
+	Verdict  string
+	Reason   *string
+	ID       string
+	Revision int64
+}
+
+func (q *Queries) SaveExpertAudit(ctx context.Context, arg SaveExpertAuditParams) (int64, error) {
+	result, err := q.db.Exec(ctx, saveExpertAudit,
+		arg.Verdict,
+		arg.Reason,
+		arg.ID,
+		arg.Revision,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const saveRuleAudit = `-- name: SaveRuleAudit :execrows

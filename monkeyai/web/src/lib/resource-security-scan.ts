@@ -13,7 +13,7 @@ import {
   type AuditVerdict,
 } from "@/lib/scan-verdict"
 
-export type ScanResourceType = "skill" | "rule"
+export type ScanResourceType = "skill" | "rule" | "expert"
 export type ResourceDetail = Pick<
   ResourceRow,
   | "name"
@@ -42,12 +42,12 @@ export async function loadScanDetail(
 ) {
   const options = { signal, cache: "no-store" } as const
   const path = base + "/" + type + "s/" + encodeURIComponent(id)
-  if (type === "rule") {
-    const resource = await api<ResourceDetail & { content: string }>(
+  if (type !== "skill") {
+    const resource = await api<ResourceDetail & Pick<ResourceRow, "content" | "prompt">>(
       path,
       options
     )
-    return { resource, prompt: resource.content }
+    return { resource, prompt: type === "expert" ? resource.prompt : resource.content }
   }
   const [resource, manifest] = await Promise.all([
     api<ResourceDetail>(path, options),
@@ -103,8 +103,7 @@ export async function auditPrompt(
     body: JSON.stringify({
       model_id: input.modelId,
       prompt: input.prompt,
-      [input.resourceType === "rule" ? "rule_id" : "skill_id"]:
-        input.resourceId,
+      [input.resourceType + "_id"]: input.resourceId,
     }),
   })
   const result = parseAuditResult(response)
